@@ -183,3 +183,76 @@ IP 地址用来定位网络接口，TCP 端口帮助系统把连接交给对应�
 - **输出**　故障层、证据、恢复动作与复验记录
 - **验收标准**　能区分认证失败、端口冲突、越界、后端停止和服务端不可达，逐项给出证据并在恢复后复测
 - **优先级**　P1
+
+## 5. 非功能需求
+
+| 编号 | 质量目标 | 验收方法与判据 |
+| --- | --- | --- |
+| NFR-01 | 安全性 | 检查版本库、校验输出与日志，均无真实凭据或实验密钥。检查挂载与端口，配置只读，默认关闭管理入口，仅开放获准的控制和业务入口。验证两端隧道启用 TLS，实验入口仅绑定 127.0.0.1 |
+| NFR-02 | 可维护性 | 由另一名开发者按说明增删一个同网络代理，Git 差异只涉及该代理和必要记录，其他代理复测通过 |
+| NFR-03 | 可移植性 | 分别记录 Desktop + WSL 客户端和 Linux Engine 服务端的版本、网络位置及请求结果。每个声称支持的组合都要有实测证据，未测组合单列 |
+| NFR-04 | 可扩展性 | 两个不同代理同时可用且无串流，新增冲突项后原入口仍可用或按记录恢复，代理身份与端口可追溯 |
+| NFR-05 | 可观测性 | 从容器状态、带时间的日志与请求记录区分登录、注册及后端故障，无需查看密钥 |
+| NFR-06 | 可恢复性 | 在实验中分别恢复客户端、服务端和中断的网络，记录中断与首次成功时间、是否人工干预，重连后原入口返回基准响应。回滚后重做同一验证 |
+| NFR-07 | 配置可读性 | 逐项对照示例与说明，连接地址、端口、凭据来源和代理名均标明作用、必填性、示例与错误表现，示例只含占位值 |
+| NFR-08 | 部署可重复性 | 用同一提交、明确镜像版本及相同非敏感参数，在两个独立实验项目依次重建。两次配置校验、响应比对、隔离检查结果一致 |
+
+### 风险与验收边界
+
+- 容器管理权限可能允许读取环境变量。示例只写占位符，真实凭据留在受控环境，避免输出完整环境或渲染后的配置。
+- Token 用于客户端准入，访问者仍需业务鉴权。隧道 TLS 保护 frpc 与 frps 之间的数据。浏览器到公网入口的 HTTPS 需要单独配置和验证。端口允许范围与安全组放行清单分别核查。
+- WSL 关闭或电脑休眠可能导致后端或客户端离线。恢复后检查进程、连接和实际响应。容器重启策略依赖可用的引擎。
+- 本地实验用独立项目、独立网络和临时凭据，模拟服务端、客户端、HTTP 后端与访问者。实验只证明受控路径，ECS 安全组、公网路由和第三方回调需要单独验收。
+
+## 6. 需求追踪矩阵
+
+以下均为计划路径和测试编号。验收状态跟踪运行证据，需求文档审查记录在[进度表](progress.md)。同一测试可以覆盖多项需求。补充检查也必须留存证据，单个关联测试成功不足以通过整项验收。
+
+| 需求编号 | 实现文件或目录（计划） | 测试用例 | 补充检查 | 验收状态 |
+| --- | --- | --- | --- | --- |
+| FR-01 | `server/compose.yaml`、`server/config/frps.toml`、`docs/07-server-deployment.md` | TC-01、TC-02、TC-03、TC-13 | 复用既有实例的兼容性记录 | NOT RUN |
+| FR-02 | `client/compose.yaml`、`client/config/frpc.toml` | TC-02、TC-04、TC-07 | 确认目标服务端及注册清单 | NOT RUN |
+| FR-03 | `server/config/frps.toml`、`client/config/frpc.toml` | TC-05、TC-06、TC-14 | 空值拦截与日志脱敏 | NOT RUN |
+| FR-04 | `client/config/proxies/demo.toml`、`server/config/frps.toml` | TC-07、TC-09、TC-10、TC-13 | 核对端口归属 | NOT RUN |
+| FR-05 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10、TC-16 | 撤销后复查两个入口 | NOT RUN |
+| FR-06 | `server/compose.yaml`、`client/compose.yaml` | TC-11、TC-12 | 增加异常退出场景并核对重启计数 | NOT RUN |
+| FR-07 | `server/compose.yaml`、`client/compose.yaml`、`docs/10-operations.md` | TC-06、TC-10 | 检查实时跟随和轮转上限 | NOT RUN |
+| FR-08 | `scripts/validate.sh` | TC-01、TC-02、TC-14 | 子文件错误与密钥输出检查 | NOT RUN |
+| FR-09 | `examples/http-demo/`、`tests/integration/`、`scripts/smoke-test.sh` | TC-07、TC-15 | 关联后端记录 | NOT RUN |
+| FR-10 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12 | 增加主动停止保持和恢复检查 | NOT RUN |
+| FR-11 | `docs/10-operations.md`、`tests/integration/` | TC-17 | 留存前后版本和配置对应关系 | NOT RUN |
+| FR-12 | `docs/11-troubleshooting.md` | TC-06、TC-09、TC-10、TC-12、TC-13 | 逐项复核故障原因与恢复结果 | NOT RUN |
+| NFR-01 | `docs/12-security.md`、`scripts/validate.sh` | TC-05、TC-06、TC-13、TC-15 | 检查最小暴露、TLS 和凭据处理 | NOT RUN |
+| NFR-02 | `client/config/proxies/*.toml`、`docs/06-configuration.md` | TC-08、TC-16 | 审查增删差异 | NOT RUN |
+| NFR-03 | `docs/07-server-deployment.md`、`docs/08-client-deployment.md` | TC-03、TC-04、TC-07 | 逐环境保留验证结果 | NOT RUN |
+| NFR-04 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10 | 对照代理名、入口和响应 | NOT RUN |
+| NFR-05 | `docs/10-operations.md`、`docs/11-troubleshooting.md` | TC-06、TC-09、TC-10 | 核对日志与状态时间线 | NOT RUN |
+| NFR-06 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12、TC-17 | 补充断网恢复与耗时记录 | NOT RUN |
+| NFR-07 | `docs/06-configuration.md`、`client/.env.example`、`server/.env.example` | TC-02、TC-14 | 人工核对字段说明 | NOT RUN |
+| NFR-08 | `tests/integration/compose.yaml`、`docs/09-testing.md` | TC-01、TC-02、TC-07、TC-15 | 两次独立复现并比较 | NOT RUN |
+
+### 测试索引与维护规则
+
+| 编号 | 计划场景 |
+| --- | --- |
+| TC-01 | Compose 配置校验 |
+| TC-02 | FRP 配置校验 |
+| TC-03 | 服务端正常启动 |
+| TC-04 | 客户端正常连接 |
+| TC-05 | 正确 Token 认证 |
+| TC-06 | 错误 Token 认证 |
+| TC-07 | HTTP 请求正常转发 |
+| TC-08 | 多代理同时工作 |
+| TC-09 | 本地服务停止 |
+| TC-10 | 代理端口冲突 |
+| TC-11 | 客户端重启恢复 |
+| TC-12 | 服务端重启恢复 |
+| TC-13 | 非允许端口注册失败 |
+| TC-14 | 配置文件错误 |
+| TC-15 | 容器网络隔离 |
+| TC-16 | 配置更新生效 |
+| TC-17 | 版本回滚 |
+
+每阶段将计划路径替换为实际文件，并关联测试报告中的环境、版本、步骤、预期与实际结果。未执行记 NOT RUN，依赖受阻记 BLOCKED，出现不符合项记 FAIL，全部适用检查实际通过后记 PASS。若只有部分证据，在对应行附已测范围和剩余项。分环境维护结果，保留失败记录和复测依据。
+
+Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，十二项功能字段齐全，八项质量目标可检查，所有需求均关联计划实现与测试，所有测试编号均有来源。
