@@ -260,3 +260,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 ### 阶段追踪记录
 
 - [Phase 2 · 架构与接口设计](learning/03-architecture.md) — 设计已核对。追踪 FR-01 至 FR-04，核实两端入口与连接方向。
+
+- [Phase 3 · 本地隔离实验](learning/04-local-lab.md) — 本地通过。FR-04、FR-09 在本地返回 HTTP 200，直连被阻断。
