@@ -7,7 +7,7 @@
 | 0 初始化 | feature/project-init | 环境、分支、忽略规则、文档与可重放的审查命令 | 已验收 |
 | 1 需求 | feature/requirements | 角色、用例、FR-01 至 FR-12、NFR 和追踪矩阵 | 已集成 |
 | 2 设计 | feature/architecture | 版本依据、拓扑、时序、接口、配置、异常与网络 ADR | 设计已核对 |
-| 3 本地实验 | feature/local-lab | 四个角色隔离，直连失败，经过隧道返回预期状态和正文 | 待开始 |
+| 3 本地实验 | feature/local-lab | 四个角色隔离，直连失败，经过隧道返回预期状态和正文 | 本地通过 |
 | 4 服务端 | feature/frps-deployment | 服务端配置校验、日志、部署与复用说明 | 待开始 |
 | 5 客户端 | feature/frpc-deployment | WSL 网络实测、客户端校验与连接记录 | 待开始 |
 | 6 多代理 | feature/proxy-management | 独立代理文件、增删与更新验证 | 待开始 |
