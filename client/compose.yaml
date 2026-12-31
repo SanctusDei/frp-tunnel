@@ -1,0 +1,17 @@
+name: frp-tunnel-client
+services:
+  frpc:
+    image: fatedier/frpc:v0.73.0
+    command: ["-c", "/etc/frp/frpc.toml"]
+    environment:
+      FRP_TOKEN: ${FRP_TOKEN:?请配置随机凭据}
+      FRP_SERVER: ${FRP_SERVER:?请指定服务端}
+      DEMO_HOST: ${DEMO_HOST:?请指定已验证的后端地址}
+    volumes:
+      - ./config:/etc/frp:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

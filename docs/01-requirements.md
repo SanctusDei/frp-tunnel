@@ -264,3 +264,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 3 · 本地隔离实验](learning/04-local-lab.md) — 本地通过。FR-04、FR-09 在本地返回 HTTP 200，直连被阻断。
 
 - [Phase 4 · 服务端部署](learning/05-frps.md) — 本地配置通过。FR-01、FR-03、FR-08 的服务端配置通过本地 verify。
+
+- [Phase 5 · 客户端接入](learning/06-frpc.md) — 本机路径通过。FR-02、NFR-03 完成 Desktop 到 WSL 回环后端的实测和客户端配置校验。
