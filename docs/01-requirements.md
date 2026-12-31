@@ -1,6 +1,6 @@
 # frp-tunnel 软件需求规格说明书
 
-Phase 1 审查稿。面向个人维护者和开发者，首版以授权的 TCP 转发为范围。下文端口均为规划值，测试与文件映射用于指导后续实现。
+首版需求基线。面向个人维护者和开发者，首版以授权的 TCP 转发为范围。端口按初始规划约定，验收证据随阶段更新。
 
 ## 1. 背景与范围
 
@@ -206,34 +206,36 @@ IP 地址用来定位网络接口，TCP 端口帮助系统把连接交给对应�
 
 ## 6. 需求追踪矩阵
 
-以下均为计划路径和测试编号。验收状态跟踪运行证据，需求文档审查记录在[进度表](progress.md)。同一测试可以覆盖多项需求。补充检查也必须留存证据，单个关联测试成功不足以通过整项验收。
+路径与测试编号已按首版本地实现复核。表内状态限定为本地实验，证据见[测试报告](09-testing.md)。需要真实云端、第二位开发者或附加专项检查的结果另列。验收状态跟踪运行证据，需求文档审查记录在[进度表](progress.md)。同一测试可以覆盖多项需求。补充检查也必须留存证据，单个关联测试成功不足以通过整项验收。
 
-| 需求编号 | 实现文件或目录（计划） | 测试用例 | 补充检查 | 验收状态 |
+| 需求编号 | 实现文件或目录 | 测试用例 | 补充检查 | 验收状态 |
 | --- | --- | --- | --- | --- |
-| FR-01 | `server/compose.yaml`、`server/config/frps.toml`、`docs/07-server-deployment.md` | TC-01、TC-02、TC-03、TC-13 | 复用既有实例的兼容性记录 | NOT RUN |
-| FR-02 | `client/compose.yaml`、`client/config/frpc.toml` | TC-02、TC-04、TC-07 | 确认目标服务端及注册清单 | NOT RUN |
-| FR-03 | `server/config/frps.toml`、`client/config/frpc.toml` | TC-05、TC-06、TC-14 | 空值拦截与日志脱敏 | NOT RUN |
-| FR-04 | `client/config/proxies/demo.toml`、`server/config/frps.toml` | TC-07、TC-09、TC-10、TC-13 | 核对端口归属 | NOT RUN |
-| FR-05 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10、TC-16 | 撤销后复查两个入口 | NOT RUN |
-| FR-06 | `server/compose.yaml`、`client/compose.yaml` | TC-11、TC-12 | 增加异常退出场景并核对重启计数 | NOT RUN |
+| FR-01 | `server/compose.yaml`、`server/config/frps.toml`、`docs/07-server-deployment.md` | TC-01、TC-02、TC-03、TC-13 | 复用既有实例的兼容性记录 | PASS |
+| FR-02 | `client/compose.yaml`、`client/config/frpc.toml` | TC-02、TC-04、TC-07 | 确认目标服务端及注册清单 | PASS |
+| FR-03 | `server/config/frps.toml`、`client/config/frpc.toml` | TC-05、TC-06、TC-14 | 空值拦截与日志脱敏 | PASS |
+| FR-04 | `client/config/proxies/demo.toml`、`server/config/frps.toml` | TC-07、TC-09、TC-10、TC-13 | 核对端口归属 | PASS |
+| FR-05 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10、TC-16 | 撤销后复查两个入口 | PASS |
+| FR-06 | `server/compose.yaml`、`client/compose.yaml` | TC-11、TC-12 | 增加异常退出场景并核对重启计数 | PASS |
 | FR-07 | `server/compose.yaml`、`client/compose.yaml`、`docs/10-operations.md` | TC-06、TC-10 | 检查实时跟随和轮转上限 | NOT RUN |
-| FR-08 | `scripts/validate.sh` | TC-01、TC-02、TC-14 | 子文件错误与密钥输出检查 | NOT RUN |
-| FR-09 | `examples/http-demo/`、`tests/integration/`、`scripts/smoke-test.sh` | TC-07、TC-15 | 关联后端记录 | NOT RUN |
-| FR-10 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12 | 增加主动停止保持和恢复检查 | NOT RUN |
-| FR-11 | `docs/10-operations.md`、`tests/integration/` | TC-17 | 留存前后版本和配置对应关系 | NOT RUN |
-| FR-12 | `docs/11-troubleshooting.md` | TC-06、TC-09、TC-10、TC-12、TC-13 | 逐项复核故障原因与恢复结果 | NOT RUN |
-| NFR-01 | `docs/12-security.md`、`scripts/validate.sh` | TC-05、TC-06、TC-13、TC-15 | 检查最小暴露、TLS 和凭据处理 | NOT RUN |
+| FR-08 | `scripts/validate.sh` | TC-01、TC-02、TC-14 | 子文件错误与密钥输出检查 | PASS |
+| FR-09 | `examples/http-demo/`、`tests/integration/`、`scripts/smoke-test.sh` | TC-07、TC-15 | 关联后端记录 | PASS |
+| FR-10 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12 | 增加主动停止保持和恢复检查 | PASS |
+| FR-11 | `docs/10-operations.md`、`tests/integration/` | TC-17 | 留存前后版本和配置对应关系 | PASS |
+| FR-12 | `docs/11-troubleshooting.md` | TC-06、TC-09、TC-10、TC-12、TC-13 | 逐项复核故障原因与恢复结果 | PASS |
+| NFR-01 | `docs/12-security.md`、`scripts/validate.sh` | TC-05、TC-06、TC-13、TC-15 | 检查最小暴露、TLS 和凭据处理 | PASS |
 | NFR-02 | `client/config/proxies/*.toml`、`docs/06-configuration.md` | TC-08、TC-16 | 审查增删差异 | NOT RUN |
 | NFR-03 | `docs/07-server-deployment.md`、`docs/08-client-deployment.md` | TC-03、TC-04、TC-07 | 逐环境保留验证结果 | NOT RUN |
-| NFR-04 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10 | 对照代理名、入口和响应 | NOT RUN |
-| NFR-05 | `docs/10-operations.md`、`docs/11-troubleshooting.md` | TC-06、TC-09、TC-10 | 核对日志与状态时间线 | NOT RUN |
-| NFR-06 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12、TC-17 | 补充断网恢复与耗时记录 | NOT RUN |
-| NFR-07 | `docs/06-configuration.md`、`client/.env.example`、`server/.env.example` | TC-02、TC-14 | 人工核对字段说明 | NOT RUN |
-| NFR-08 | `tests/integration/compose.yaml`、`docs/09-testing.md` | TC-01、TC-02、TC-07、TC-15 | 两次独立复现并比较 | NOT RUN |
+| NFR-04 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10 | 对照代理名、入口和响应 | PASS |
+| NFR-05 | `docs/10-operations.md`、`docs/11-troubleshooting.md` | TC-06、TC-09、TC-10 | 核对日志与状态时间线 | PASS |
+| NFR-06 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12、TC-17 | 补充断网恢复与耗时记录 | PASS |
+| NFR-07 | `docs/06-configuration.md`、`client/.env.example`、`server/.env.example` | TC-02、TC-14 | 人工核对字段说明 | PASS |
+| NFR-08 | `tests/integration/compose.yaml`、`docs/09-testing.md` | TC-01、TC-02、TC-07、TC-15 | 两次独立复现并比较 | PASS |
+
+FR-07 的实时跟随与轮转上限尚未做满载验证。NFR-02 缺第二名开发者独立复核，NFR-03 缺 ECS 原生引擎实测。FR-01 的复用分支只有操作说明。所有 PASS 指本地适用范围，公网与已有服务器复用均为 NOT RUN。
 
 ### 测试索引与维护规则
 
-| 编号 | 计划场景 |
+| 编号 | 测试场景 |
 | --- | --- |
 | TC-01 | Compose 配置校验 |
 | TC-02 | FRP 配置校验 |
@@ -270,3 +272,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 6 · 多代理管理](learning/07-proxies.md) — 拆分配置通过。FR-05 已拆分 Demo，动态增删由 TC-08 和 TC-16 复测。
 
 - [Phase 7 · 运维校验](learning/08-operations.md) — 本地通过。FR-07、FR-08 已用临时随机凭据验证两端配置，空值被拦截。
+
+- [Phase 8 · 隔离集成测试](learning/09-integration-tests.md) — 17 项本地通过。TC-01 至 TC-17 两轮通过，断网后成功恢复。
