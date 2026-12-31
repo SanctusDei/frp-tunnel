@@ -9,7 +9,7 @@
 | 2 设计 | feature/architecture | 版本依据、拓扑、时序、接口、配置、异常与网络 ADR | 设计已核对 |
 | 3 本地实验 | feature/local-lab | 四个角色隔离，直连失败，经过隧道返回预期状态和正文 | 本地通过 |
 | 4 服务端 | feature/frps-deployment | 服务端配置校验、日志、部署与复用说明 | 本地配置通过 |
-| 5 客户端 | feature/frpc-deployment | WSL 网络实测、客户端校验与连接记录 | 待开始 |
+| 5 客户端 | feature/frpc-deployment | WSL 网络实测、客户端校验与连接记录 | 本机路径通过 |
 | 6 多代理 | feature/proxy-management | 独立代理文件、增删与更新验证 | 待开始 |
 | 7 运维 | feature/operations | 检查、日志、升级和回滚流程 | 待开始 |
 | 8 集成 | feature/integration-tests | TC-01 至 TC-17、安全检查及验收报告 | 待开始 |
