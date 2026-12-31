@@ -1,12 +1,12 @@
 # 开发计划与验收记录
 
-Phase 0 已验收并合入 develop（a5deaf1）。当前为 Phase 1，[需求文档](01-requirements.md) 已完成，等待审查。运行验收尚未开始。下一项为 Phase 2，需取得合并和继续开发的明确指令。后续分支为计划名称。
+本轮已授权连续完成 Phase 2–9。最近完成 Phase 2，详见[学习记录](learning/03-architecture.md)。公网环境未验证。
 
 | 阶段 | 分支 | 交付与验收依据 | 状态 |
 | --- | --- | --- | --- |
 | 0 初始化 | feature/project-init | 环境、分支、忽略规则、文档与可重放的审查命令 | 已验收 |
-| 1 需求 | feature/requirements | 角色、用例、FR-01 至 FR-12、NFR 和追踪矩阵 | 待审查 |
-| 2 设计 | feature/architecture | 版本依据、拓扑、时序、接口、配置、异常与网络 ADR | 待开始 |
+| 1 需求 | feature/requirements | 角色、用例、FR-01 至 FR-12、NFR 和追踪矩阵 | 已集成 |
+| 2 设计 | feature/architecture | 版本依据、拓扑、时序、接口、配置、异常与网络 ADR | 设计已核对 |
 | 3 本地实验 | feature/local-lab | 四个角色隔离，直连失败，经过隧道返回预期状态和正文 | 待开始 |
 | 4 服务端 | feature/frps-deployment | 服务端配置校验、日志、部署与复用说明 | 待开始 |
 | 5 客户端 | feature/frpc-deployment | WSL 网络实测、客户端校验与连接记录 | 待开始 |
