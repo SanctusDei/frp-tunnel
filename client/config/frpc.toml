@@ -1,3 +1,4 @@
+includes = ["/etc/frp/proxies/*.toml"]
 serverAddr = "{{ .Envs.FRP_SERVER }}"
 serverPort = 7000
 loginFailExit = false
@@ -6,10 +7,3 @@ auth.token = "{{ .Envs.FRP_TOKEN }}"
 transport.tls.enable = true
 log.to = "console"
 log.level = "info"
-
-[[proxies]]
-name = "demo"
-type = "tcp"
-localIP = "{{ .Envs.DEMO_HOST }}"
-localPort = 8000
-remotePort = 18000

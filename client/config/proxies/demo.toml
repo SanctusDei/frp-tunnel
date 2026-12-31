@@ -1,0 +1,6 @@
+[[proxies]]
+name = "demo"
+type = "tcp"
+localIP = "{{ .Envs.DEMO_HOST }}"
+localPort = 8000
+remotePort = 18000

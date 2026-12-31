@@ -266,3 +266,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 4 · 服务端部署](learning/05-frps.md) — 本地配置通过。FR-01、FR-03、FR-08 的服务端配置通过本地 verify。
 
 - [Phase 5 · 客户端接入](learning/06-frpc.md) — 本机路径通过。FR-02、NFR-03 完成 Desktop 到 WSL 回环后端的实测和客户端配置校验。
+
+- [Phase 6 · 多代理管理](learning/07-proxies.md) — 拆分配置通过。FR-05 已拆分 Demo，动态增删由 TC-08 和 TC-16 复测。
