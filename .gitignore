@@ -1,0 +1,21 @@
+# 各目录的本机环境与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+*.local.toml
+
+# 运行产物和个人编辑器配置
+logs/
+*.log
+*.log.*
+.idea/
+.vscode/
+*.swp
+*~
