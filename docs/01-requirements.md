@@ -274,3 +274,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 7 · 运维校验](learning/08-operations.md) — 本地通过。FR-07、FR-08 已用临时随机凭据验证两端配置，空值被拦截。
 
 - [Phase 8 · 隔离集成测试](learning/09-integration-tests.md) — 17 项本地通过。TC-01 至 TC-17 两轮通过，断网后成功恢复。
+
+- [Phase 9 · 首版发布](learning/10-release.md) — 本地验收通过。本地验收覆盖实验、两端模板及回滚。生产环境需要独立验收。
