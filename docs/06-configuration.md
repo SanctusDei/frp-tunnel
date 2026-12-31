@@ -16,18 +16,80 @@ flowchart TD
 
 Compose 读取 .env，shell 中同名值可能优先。通过 environment 注入必要变量，挂载只提供文件。FRP 在进程启动时自行处理 `{{ .Envs.FRP_TOKEN }}`。字符串模板放在 TOML 引号内，整数使用数字。直接把 Compose 占位符写进挂载文件会留下原文。主配置顶层 includes 使用容器绝对路径，子文件只放代理。配置变动按[命令表](04-interface-design.md)生效。用 `verify -c` 验证语法，再查注册与请求。[官方配置说明](https://gofrp.org/zh-cn/docs/features/common/configure/) · [加载源码](https://github.com/fatedier/frp/blob/v0.73.0/pkg/config/load.go)
 
-## 项目增删
+## 新增应用
 
-| 项目 | 本地 | 远端 | 初始状态 |
+在 WSL 仓库根目录操作。`client/config/frpc.toml` 已设置 `includes = ["/etc/frp/proxies/*.toml"]`。只有 `client/config/proxies/` 下匹配的文件会加载，修改 `examples/` 里的模板不会改变运行中的代理。每个应用单独维护一个文件。
+
+| 应用 | 本地端口 | 远端端口 | 文件或状态 |
 | --- | --- | --- | --- |
-| Demo | 8000 | 18000 | 启用 |
-| Tlias | 8080 | 18001 | examples/tlias.toml |
-| Vue | 5173 | 18002 | 规划 |
-| AI Agent | 9000 | 18003 | 规划 |
+| HTTP Demo | 8000 | 18000 | 默认 demo.toml |
+| Tlias 前端 | 8090 | 18001 | [单入口方案](../README.md#接入-tlias)，Nginx 代理 API |
+| Tlias 后端 | 8080 | 18001 | examples/tlias.toml，和前端方案二选一 |
+| AI Agent | 9000 | 18002 | 下方演示，按需启用 |
+| 其他 Web 应用 | 5173 | 18003 | 端口规划示例 |
 
-1. 取得授权并确认应用鉴权，先从目标网络请求后端，核实唯一业务标识。确认服务端允许该端口且未占用。
-2. 以 examples/tlias.toml 为模板，在 client/config/proxies 下新建独立文件。name 和 remotePort 各自唯一，localIP 按实测填写，localPort 为应用监听点。开发调试接口、数据库和管理页面先从应用侧隔离。
-3. 从根运行 `scripts/validate.sh client`。纯代理变化可用 `docker compose -f client/compose.yaml restart frpc`，会短暂中断同一客户端的连接。检查逐项注册结果并复测全部入口。环境变量变化需重建。
-4. 撤销时将文件移出匹配目录，或改为 .toml.disabled 后缀。校验、重启、确认撤销项拒绝新连接且其余入口正常。最后按授权收回访问策略。若失败，恢复变更前文件并重复检查。
+### 示例：添加 AI Agent
 
-通配符会读取所有匹配的 TOML，即使文件被 Git 忽略。不要在该目录存放备份或私密配置。
+1. 先确认本地 9000 服务已启动，业务鉴权、限流和访问权限已配置。核实服务端允许目标端口且该端口空闲。默认范围是 18000–18099。安全组与防火墙按来源单独放行所需入口。
+2. 在 WSL 执行 `vim client/config/proxies/agent.toml`，写入以下配置。每个代理的 `name` 和 `remotePort` 各自唯一。
+3. 按下节校验并应用。确认新日志出现 `[agent] start proxy success`，再从授权设备访问 `http://云服务器公网IP:18002/实际接口路径`，核对状态、业务标识和应用日志。其他入口也应能正常访问。
+
+```toml
+[[proxies]]
+name = "agent"
+type = "tcp"
+localIP = "host.docker.internal"
+localPort = 9000
+remotePort = 18002
+```
+
+`type = "tcp"` 会转发整个端口，路径和请求方法与应用一致。`localIP` 是 frpc 容器能访问的目标，`localPort` 是应用监听端口，`remotePort` 是云服务器上的入口。本机 Docker Desktop 已验证宿主入口。其他容器可采用[共享网络和服务名](08-client-deployment.md)。对于同一网络、同一允许范围内的新代理，通常只需更新客户端代理文件。
+
+## 应用变更
+
+所有命令均从 WSL 仓库根目录执行。先校验，失败时保留当前运行状态，修复文件再试。
+
+```sh
+scripts/validate.sh client
+```
+
+**校验成功后按情况选一条命令。** 重启和重建都会短暂中断同一客户端上的所有代理。
+
+| 场景 | 命令 |
+| --- | --- |
+| 运行中，只改了 TOML 或增删代理文件 | `docker compose -f client/compose.yaml restart frpc` |
+| 已暂停，只改了 TOML | 准备恢复时执行 `docker compose -f client/compose.yaml start frpc` |
+| 初次部署或容器已移除 | `docker compose -f client/compose.yaml up -d` |
+| 修改 client/.env 或 Compose | 准备恢复时执行 `docker compose -f client/compose.yaml up -d --force-recreate` |
+
+```sh
+docker compose -f client/compose.yaml ps -a
+docker compose -f client/compose.yaml logs --since 2m --tail 40 frpc
+```
+
+校验检查配置格式，端口是否可注册需要查看最新启动日志。若失败，移出新增文件或恢复原文件，再校验、应用并复测之前可用的入口。
+
+## 单独停用与恢复
+
+例如只停用 Agent，将文件移出 `*.toml` 的匹配范围。下列命令会保护已有目标文件。执行后按上节校验并应用。
+
+```sh
+p=client/config/proxies/agent.toml
+test ! -e "$p.disabled" && mv "$p" "$p.disabled"
+```
+
+确认新请求无法通过 18002，其他入口仍正常。长期停用时收回相应入站规则。需要恢复时执行下列命令，再校验、应用并核查入站规则。
+
+```sh
+p=client/config/proxies/agent.toml
+test ! -e "$p" && mv "$p.disabled" "$p"
+```
+
+将上面文件名替换为 `demo.toml` 或 `tlias.toml` 即可管理相应应用。停用 Demo 后仍需在 client/.env 中保留 DEMO_HOST。若命令未执行，先核查原文件和目标文件是否同时存在。
+
+```sh
+ls -l client/config/proxies/
+git status --short -- client/config/proxies/
+```
+
+Git 忽略规则与 FRP 加载规则彼此独立。停用已跟踪的 Demo 会产生 Git 差异。提交代码时排除本机配置、备份和停用文件。

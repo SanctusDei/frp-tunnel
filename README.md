@@ -1,95 +1,141 @@
 # frp-tunnel
 
-通过官方 FRP v0.73.0 和 Docker Compose 转发授权的开发服务。仓库提供隔离实验、ECS 服务端模板、WSL 客户端模板和恢复演练。v1.0.0 的验收范围是本地实验与配置校验。真实 ECS、安全组、公网访问和第三方回调待验证。
+用官方 FRP v0.73.0 将获准的本地服务转发到云服务器。以 Tlias 为例，打开 `http://云服务器公网IP:18001/` 即可访问 WSL 中的前端，页面通过同一入口调用后端。
 
-## 快速上手：从公网访问 WSL 中的服务
+| 你想做什么 | 从哪里开始 |
+| --- | --- |
+| 上次已经部署，今天继续用 | [恢复与暂停](#恢复与暂停) |
+| 第一次搭建，或已有可用的 frps | [首次部署](#首次部署) |
+| 给前端和后端共用一个公网端口 | [接入 Tlias](#接入-tlias) |
+| 新增、停用或恢复单个应用 | [代理操作手册](docs/06-configuration.md) |
+| 页面打不开、接口报错、容器启动失败 | [故障排查](docs/11-troubleshooting.md) |
 
-**已有 frps 的用户从第 2 步开始。** 先确认服务端地址、控制端口、Token、TLS 和可用业务端口。下文假设控制端口为 TCP 7000。若已有服务端使用其他端口，修改 [client/config/frpc.toml](client/config/frpc.toml) 的 `serverPort`。本项目校验脚本要求 64 位随机十六进制 Token，旧服务的凭据格式不同请先看[复用说明](docs/10-operations.md)。
+## 恢复与暂停
 
-| 访问目标 | WSL 本地端口 | 外部访问地址 | 启用方式 |
-| --- | --- | --- | --- |
-| HTTP Demo | 8000 | `http://云服务器公网IP:18000/` | 默认启用 |
-| Spring Boot | 8080 | `http://云服务器公网IP:18001/你的接口路径` | 第 3 步添加 |
+**已部署的 WSL 客户端**只需启动 Docker Desktop 和本地应用，再恢复 frpc。Tlias 需要 Nginx 监听 8090、Spring Boot 监听 8080，并启动应用依赖。以下命令在 WSL 执行。
 
-在 ECS 安全组和主机防火墙中，控制端口仅允许客户端出口公网 IP，业务端口仅允许授权访问者来源。按需开放 18000 或 18001。FRP Token 用于客户端登录，访问者仍需业务鉴权。示例入口为明文 HTTP，只用非敏感数据测试。
+```sh
+cd ~/projects/frp-tunnel
+docker compose -f client/compose.yaml ps -a
+ls client/config/proxies/*.toml
+```
 
-### 1. 在 Ubuntu ECS 上启动 frps
+若 frpc 状态是 `Exited`，先确认上面列出的应用都可以对外提供服务，再执行下面的命令。若已是 `running`，直接查看日志即可。若没有容器，按[首次部署](#首次部署)创建。
 
-两端需要 Docker、`docker compose` 和 Python 3。新服务器还需要 OpenSSL 和私有仓库读取权限。以下命令从服务器的登录目录开始。已有仓库时直接进入项目根目录。
+```sh
+docker compose -f client/compose.yaml start frpc
+docker compose -f client/compose.yaml logs --since 2m --tail 40 frpc
+```
+
+看最近一次启动后的 `login to server success` 和对应项目的 `start proxy success`。刚启动时可能还在连接，可用 `docker compose -f client/compose.yaml logs -f frpc` 跟随日志，Ctrl+C 退出查看。最后从获准的外部设备打开业务入口，确认页面和接口响应。
+
+**结束本次演示**时停止本机所有代理。容器和配置保留，下次继续用 `start`。
+
+```sh
+docker compose -f client/compose.yaml stop frpc
+docker compose -f client/compose.yaml ps -a
+```
+
+预期 frpc 显示 `Exited`，外部新连接无法经此客户端进入。云端 frps 和本地应用各自独立运行。只想关闭一个项目时，按[单独停用与恢复](docs/06-configuration.md#单独停用与恢复)操作。
+
+## 首次部署
+
+两端需要 Docker、`docker compose` 和 Python 3。进入各自的仓库根目录执行命令。已有项目目录直接 `cd` 进入，已有 `.env` 直接复用。两端项目的配置文件分别是 `server/.env` 和 `client/.env`。
+
+| 端口 | 谁连接谁 | 入站范围 |
+| --- | --- | --- |
+| TCP 7000 | frpc → 云端 frps，控制与隧道连接 | 客户端出口公网 IP |
+| TCP 18000 | 访问者 → HTTP Demo | 仅测试期间的授权来源 |
+| TCP 18001 | 访问者 → Tlias 前端 | 授权访问者来源 |
+
+ECS 安全组和主机防火墙只放行实际使用的端口和来源。`allowPorts` 指定可注册范围，表里的业务入口需在对应代理成功注册后才会监听。Token 用于 frpc 登录，业务访问仍需要应用鉴权。这里的 HTTP 示例适合非敏感测试，传输真实凭据前请配置 HTTPS。[安全边界](docs/12-security.md)
+
+### 1. 准备云端 frps
+
+**已有 frps** 可跳到第 2 步。先核实 Token、TLS、服务端地址和允许端口。控制端口不同就修改 [serverPort](client/config/frpc.toml)。本项目校验脚本要求 64 位随机十六进制 Token，旧凭据格式不同请先看[复用说明](docs/10-operations.md)。
+
+**新建 frps** 时，在有私有仓库读取权限的 Ubuntu ECS 上执行。已有仓库跳过第一行。
 
 ```sh
 git clone git@github.com:SanctusDei/frp-tunnel.git
 cd frp-tunnel
-(umask 077; set -C; printf 'FRP_TOKEN=%s\n' "$(openssl rand -hex 32)" > server/.env)
+```
+
+先检查 7000 是否被其他实例占用。若空闲，首次部署用 OpenSSL 生成凭据，校验通过后启动。
+
+```sh
+if [ ! -e server/.env ]; then
+    (umask 077; set -C; printf 'FRP_TOKEN=%s\n' "$(openssl rand -hex 32)" > server/.env)
+fi
+docker compose -f server/compose.yaml pull
 scripts/validate.sh server && docker compose -f server/compose.yaml up -d
 docker compose -f server/compose.yaml ps
+ss -lnt | grep ':7000 '
 ```
 
-确认 frps 运行。首次生成命令会保护已有的 `server/.env`。用受控方式将文件中的 `FRP_TOKEN` 值交给客户端，保管好两端的 `.env`。
+确认 frps 运行并监听 7000。通过受控渠道将 `server/.env` 中的 Token 交给客户端，避免将其贴进聊天、日志或 Git。
 
-### 2. 在 WSL 启动 frpc，验证穿透
+### 2. 在 WSL 配置客户端
 
-打开第一个 WSL 终端，启动测试服务并保持运行。
+在 WSL 的仓库根目录执行。首次创建环境文件后，用编辑器填写下面三个字段。
 
 ```sh
 cd ~/projects/frp-tunnel
-python3 examples/http-demo/demo.py
-```
-
-打开第二个 WSL 终端，后续客户端命令均在项目根目录执行。
-
-```sh
-cd ~/projects/frp-tunnel
-curl -i http://127.0.0.1:8000/
-(umask 077; set -C; cat client/.env.example > client/.env)
+if [ ! -e client/.env ]; then
+    (umask 077; set -C; cat client/.env.example > client/.env)
+fi
 vim client/.env
 ```
 
-填入 `FRP_TOKEN` 和 `FRP_SERVER`。后者只填 ECS 公网 IPv4 或主机名，省略协议和端口。本机 Docker Desktop 已实测可用 `DEMO_HOST=host.docker.internal`。其他环境见[网络说明](docs/03-network-design.md)。
+| 字段 | 填写内容 |
+| --- | --- |
+| `FRP_SERVER` | 云端公网 IPv4 或主机名，省略协议和端口 |
+| `FRP_TOKEN` | 与 frps 一致的凭据 |
+| `DEMO_HOST` | 本机 Docker Desktop 使用 `host.docker.internal`。即使停用 Demo，当前 Compose 也要求该字段非空 |
+
+默认只加载 Demo。可在另一个 WSL 终端从仓库根目录运行 `python3 examples/http-demo/demo.py`，保持进程运行。若只需要 Tlias，先按[代理手册](docs/06-configuration.md#单独停用与恢复)停用 Demo 文件，再按[下一节](#接入-tlias)配置前端，最后回到这里启动。
 
 ```sh
 scripts/validate.sh client && docker compose -f client/compose.yaml up -d
-docker compose -f client/compose.yaml logs --tail 30 frpc
+docker compose -f client/compose.yaml logs --since 2m --tail 40 frpc
 ```
 
-看到 `login to server success` 和 `[demo] start proxy success` 后，在**获准的外部设备**上打开 `http://云服务器公网IP:18000/`，把地址替换成实际公网 IP。预期得到 HTTP 200 和以下内容。
+使用 Demo 时，先在 WSL 执行 `curl -i http://127.0.0.1:8000/`，再从获准的外部设备访问 `http://云服务器公网IP:18000/`。两次都应返回 HTTP 200 和 `{"service":"frp-demo","message":"Hello FRP"}`。
 
-```json
-{"service":"frp-demo","message":"Hello FRP"}
+## 接入 Tlias
+
+本机使用 Nginx 提供前端，浏览器向当前站点的 `/api/` 发请求。只需映射前端 **8090 → 18001**。仓库的 [examples/tlias.toml](examples/tlias.toml) 演示直接转发后端 8080，适用于单独调试接口。两种配置共用 18001，选择其一。
+
+```mermaid
+flowchart LR
+    B[浏览器] -->|18001| S[云端 frps]
+    S -->|经已有隧道转发| C[本地 frpc]
+    C -->|8090| N[Nginx]
+    N -->|页面与静态文件| V[Vue 构建产物]
+    N -->|/api/| A[Spring Boot 8080]
 ```
 
-### 3. 将 Spring Boot 的 8080 映射到 18001
+本机 Nginx 将 `/api/depts` 转发到 `http://127.0.0.1:8080/depts`。若浏览器请求写死为 `localhost:8080`，外部用户会访问自己的设备。将前端请求基地址改为相对路径 `/api` 并确认反向代理生效。其他项目是否保留 `/api` 前缀取决于后端路由。
 
-启动 Spring Boot，先在 WSL 确认自己的接口能访问。确认服务端允许 18001 且端口空闲，再在第二个终端执行。
+**先在 WSL 验证本地应用。** 首页应返回 HTML。未登录时这个项目的受保护接口应返回 401。登录后再验证真实业务操作。
 
 ```sh
-cp -n examples/tlias.toml client/config/proxies/tlias.toml
-scripts/validate.sh client && docker compose -f client/compose.yaml restart frpc
-docker compose -f client/compose.yaml logs --tail 30 frpc
+curl -sS -o /dev/null -w '页面 %{http_code}\n' http://127.0.0.1:8090/
+curl -sS -o /dev/null -w '接口 %{http_code}\n' http://127.0.0.1:8090/api/depts
 ```
 
-外部访问保留原接口路径。例如 `http://localhost:8080/hello` 对应 `http://云服务器公网IP:18001/hello`。其他项目可复制[代理示例](examples/tlias.toml)，分别修改 `name`、`localIP`、`localPort` 和 `remotePort`。同一客户端重启时所有代理会短暂中断。
+在 WSL 仓库根目录运行 `vim client/config/proxies/tlias.toml`。已有文件请核对端口，首次添加则写入以下内容。
 
-### 4. 停止演示与日常维护
-
-只撤销 Demo 时，在第一个终端按 Ctrl+C 停止 Python，再在第二个终端执行以下命令。确认 18000 无法再访问、18001 仍可用，并收回 18000 的入站规则。
-
-```sh
-mv -n client/config/proxies/demo.toml client/config/proxies/demo.toml.disabled
-scripts/validate.sh client && docker compose -f client/compose.yaml restart frpc
+```toml
+[[proxies]]
+name = "tlias"
+type = "tcp"
+localIP = "host.docker.internal"
+localPort = 8090
+remotePort = 18001
 ```
 
-恢复时把文件名改回 `demo.toml`，启动 Demo 并重新校验、重启。此操作会改变 Git 工作区，保留为本机配置即可。
-
-| 目的 | 在 WSL 项目根目录执行 |
-| --- | --- |
-| 查看状态 | `docker compose -f client/compose.yaml ps -a` |
-| 跟随日志 | `docker compose -f client/compose.yaml logs -f frpc` |
-| 暂停全部代理 | `docker compose -f client/compose.yaml stop` |
-| 恢复已停止的客户端 | `docker compose -f client/compose.yaml start` |
-| 修改 .env 后重建 | `scripts/validate.sh client && docker compose -f client/compose.yaml up -d --force-recreate` |
-
-电脑休眠或 WSL 关闭会影响穿透。登录失败、端口冲突或注册成功但访问失败时，按[故障排查手册](docs/11-troubleshooting.md)逐步定位。
+首次创建容器按上节 `up -d` 启动。已运行的客户端需要[校验并重启](docs/06-configuration.md#应用变更)。已暂停的客户端可保持暂停，下次校验后启动即可。外部访问 `http://云服务器公网IP:18001/`，再检查浏览器网络面板中的 `/api/` 请求是否也走 18001。
 
 ## 可选：仅在本机复现实验
 
