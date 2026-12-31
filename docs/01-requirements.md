@@ -216,7 +216,7 @@ IP 地址用来定位网络接口，TCP 端口帮助系统把连接交给对应�
 | FR-04 | `client/config/proxies/demo.toml`、`server/config/frps.toml` | TC-07、TC-09、TC-10、TC-13 | 核对端口归属 | PASS |
 | FR-05 | `client/config/frpc.toml`、`client/config/proxies/*.toml` | TC-08、TC-10、TC-16 | 撤销后复查两个入口 | PASS |
 | FR-06 | `server/compose.yaml`、`client/compose.yaml` | TC-11、TC-12 | 增加异常退出场景并核对重启计数 | PASS |
-| FR-07 | `server/compose.yaml`、`client/compose.yaml`、`docs/10-operations.md` | TC-06、TC-10 | 检查实时跟随和轮转上限 | NOT RUN |
+| FR-07 | `server/compose.yaml`、`client/compose.yaml`、`docs/10-operations.md` | TC-06、TC-10 | 检查实时跟随和轮转上限 | PASS |
 | FR-08 | `scripts/validate.sh` | TC-01、TC-02、TC-14 | 子文件错误与密钥输出检查 | PASS |
 | FR-09 | `examples/http-demo/`、`tests/integration/`、`scripts/smoke-test.sh` | TC-07、TC-15 | 关联后端记录 | PASS |
 | FR-10 | `docs/10-operations.md`、`tests/integration/` | TC-11、TC-12 | 增加主动停止保持和恢复检查 | PASS |
@@ -231,7 +231,7 @@ IP 地址用来定位网络接口，TCP 端口帮助系统把连接交给对应�
 | NFR-07 | `docs/06-configuration.md`、`client/.env.example`、`server/.env.example` | TC-02、TC-14 | 人工核对字段说明 | PASS |
 | NFR-08 | `tests/integration/compose.yaml`、`docs/09-testing.md` | TC-01、TC-02、TC-07、TC-15 | 两次独立复现并比较 | PASS |
 
-FR-07 的实时跟随与轮转上限尚未做满载验证。NFR-02 缺第二名开发者独立复核，NFR-03 缺 ECS 原生引擎实测。FR-01 的复用分支只有操作说明。所有 PASS 指本地适用范围，公网与已有服务器复用均为 NOT RUN。
+FR-07 已实测跟随并检查轮转上限，未做磁盘满载压测。NFR-02 缺第二名开发者独立复核，NFR-03 缺 ECS 原生引擎实测。FR-01 的复用分支只有操作说明。NFR-08 另用已提交的同一版套件在两种 Compose 运行环境复测。所有 PASS 指本地适用范围，公网与已有服务器复用均为 NOT RUN。
 
 ### 测试索引与维护规则
 
@@ -274,3 +274,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 7 · 运维校验](learning/08-operations.md) — 本地通过。FR-07、FR-08 已用临时随机凭据验证两端配置，空值被拦截。
 
 - [Phase 8 · 隔离集成测试](learning/09-integration-tests.md) — 17 项本地通过。TC-01 至 TC-17 两轮通过，断网后成功恢复。
+
+- [Phase 9 · 首版发布](learning/10-release.md) — 本地验收通过。本地验收覆盖实验、两端模板及回滚。生产环境需要独立验收。

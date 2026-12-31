@@ -48,3 +48,9 @@ python3 tests/integration/run.py
 第二轮额外测试从客户端断开 tunnel 网络，确认请求失败后重接。自断开至首次复验成功用时 3.6 秒，包含探测时间。该样本仅描述本次实验。TC-17 使用两版兼容的相同配置快照。真实云端升级、跨网延迟、安全组、Windows 其他主机、第三方平台回调均为 NOT RUN。
 
 用例在失败处停止，后续编号应记 NOT RUN。保存输出时记录提交、平台与失败步骤，日志先脱敏。检查版本与挂载后在新项目中复测。
+
+## 发布复核
+
+在独立临时 Docker CLI 配置目录加载官方 Compose v2.39.4，按发布方 SHA-256 清单核对插件后，通过 docker compose 命令执行同一套件。17 项再次通过，断网到首次请求恢复为 4.0 秒。两端部署模板分别使用临时随机值通过 scripts/validate.sh。宿主默认插件仍为 v5.8.1。[Compose V2 发布页](https://github.com/docker/compose/releases/tag/v2.39.4)
+
+另用实验项目执行 `docker compose logs --tail 0 -f demo` 捕获新 GET 请求，inspect 两端日志驱动为 json-file、max-size 5m、max-file 2。生产模板的上限为 10m 和 3 份。未做磁盘满载测试。
