@@ -1,0 +1,16 @@
+name: frp-tunnel-server
+services:
+  frps:
+    image: fatedier/frps:v0.73.0
+    command: ["-c", "/etc/frp/frps.toml"]
+    network_mode: host
+    environment:
+      FRP_TOKEN: ${FRP_TOKEN:?请配置随机凭据}
+    volumes:
+      - ./config:/etc/frp:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
