@@ -18,3 +18,9 @@
 ## 第一项练习
 
 在初始化分支运行 `git log --oneline -- docs/environment.md`。路径过滤让你只看到涉及该报告的历史。复制最早一行的提交号，用 `git show` 加该编号阅读新增内容。若查不到，先用 `git branch --show-current` 确认所在分支，再用 `git log --all --oneline -- docs/environment.md` 扩大查找范围。
+
+## 完成首版后如何回顾
+
+按 docs/learning 中 01 至 10 的顺序阅读。先用 `git log --first-parent --oneline develop` 找到集成记录，再用 `git show --no-patch --format=%P 提交号` 找到两个父提交。对照第一父提交做差异审查，再看第二父提交中的功能实现。阶段文档记录当时的实验范围和命令，当前复现入口以[测试手册](09-testing.md)为准。
+
+尝试独立解释三个现象：为什么容器运行仍可能无法访问、为什么直连被拒是必要的证据、为什么版本回退还要恢复配置。参考[面试复习](14-interview.md)。
