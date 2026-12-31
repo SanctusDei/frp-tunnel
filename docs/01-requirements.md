@@ -272,3 +272,5 @@ Phase 1 的文档验收要求为三个角色和五个用例均有明确边界，
 - [Phase 6 · 多代理管理](learning/07-proxies.md) — 拆分配置通过。FR-05 已拆分 Demo，动态增删由 TC-08 和 TC-16 复测。
 
 - [Phase 7 · 运维校验](learning/08-operations.md) — 本地通过。FR-07、FR-08 已用临时随机凭据验证两端配置，空值被拦截。
+
+- [Phase 8 · 隔离集成测试](learning/09-integration-tests.md) — 17 项本地通过。TC-01 至 TC-17 两轮通过，断网后成功恢复。

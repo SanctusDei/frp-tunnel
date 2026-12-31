@@ -12,7 +12,7 @@
 | 5 客户端 | feature/frpc-deployment | WSL 网络实测、客户端校验与连接记录 | 本机路径通过 |
 | 6 多代理 | feature/proxy-management | 独立代理文件、增删与更新验证 | 拆分配置通过 |
 | 7 运维 | feature/operations | 检查、日志、升级和回滚流程 | 本地通过 |
-| 8 集成 | feature/integration-tests | TC-01 至 TC-17、安全检查及验收报告 | 待开始 |
+| 8 集成 | feature/integration-tests | TC-01 至 TC-17、安全检查及验收报告 | 17 项本地通过 |
 | 9 发布 | release/v1.0.0 | 文档、变更记录、矩阵与发布清单，验收批准后方可合入 main 并打标签 | 待开始 |
 
 ## 待核实
