@@ -1,0 +1,6 @@
+[[proxies]]
+name = "weixin-test"
+type = "tcp"
+localIP = "{{ .Envs.DEMO_HOST }}"
+localPort = 8080
+remotePort = 80
