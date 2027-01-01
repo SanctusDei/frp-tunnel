@@ -1,32 +1,44 @@
 # frp-tunnel
 
-通过官方 FRP v0.73.0 和 Docker Compose 转发授权的开发服务。仓库提供隔离实验、ECS 服务端模板、WSL 客户端模板和恢复演练。v1.0.0 的验收范围是本地实验与配置校验。真实 ECS、安全组、公网访问和第三方回调待验证。
+公网访问 `ECS:18000` → frps → frpc → 本机 HTTP 服务 `:8000`。两端使用 Docker Compose 和 frp v0.73.0。
 
-## 复现实验
+## 1. 公网服务器（Linux）
 
-需要 Linux 或 WSL、可用的本地 Docker 引擎、Compose 插件、Python 3、OpenSSL、curl。以仓库根目录为工作目录，先确认没有同名项目 frp-tunnel-lab 且 18000 空闲。首次运行会拉取镜像并创建仅用于实验的随机凭据。
+从仓库根目录进入服务端目录。首次使用时复制模板，用 `openssl rand -hex 32` 生成随机值，填入 `.env` 的 `FRP_TOKEN`。已有配置请保留。
 
 ```sh
-scripts/check-env.sh
-tests/integration/lab.sh up
-scripts/smoke-test.sh
-curl --noproxy '*' -i http://127.0.0.1:18000/
-tests/integration/lab.sh down
+cd server
+cp -n .env.example .env
+chmod 600 .env
+# 编辑 .env 后启动
+docker compose up -d
 ```
 
-预期直连后端被阻断，入口返回 HTTP 200 和 `{"service":"frp-demo","message":"Hello FRP"}`。最后一步清理本轮演示项目，保留实验目录下已忽略的 .env。完整故障演练用 `python3 tests/integration/run.py`，自动创建随机项目并清理。[测试与验收](docs/09-testing.md)
+TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙只允许所需来源。Token 用于 frpc 认证，访问者无需 Token 即可访问转发的 HTTP 服务。
 
-## 部署与运维
+## 2. 内网客户端（WSL + Docker Desktop）
 
-1. 阅读[安全边界](docs/12-security.md)和[网络条件](docs/03-network-design.md)，确认授权范围与后端地址。
-2. 选择[复用或部署服务端](docs/07-server-deployment.md)，再按[客户端接入](docs/08-client-deployment.md)配置私有环境。默认只注册固定响应 Demo。
-3. 参照[增删代理](docs/06-configuration.md)、[升级回滚](docs/10-operations.md)和[故障排查](docs/11-troubleshooting.md)维护服务。
+先确认本机服务可用，再从仓库根目录执行以下命令。
 
-## 学习与审查
+```sh
+curl -i http://127.0.0.1:8000/
+cd client
+cp -n .env.example .env
+chmod 600 .env
+# 编辑 .env 后启动
+docker compose up -d
+```
 
-- [环境快照](docs/environment.md) · [学习路线](docs/00-learning-roadmap.md) · [进度](docs/progress.md) · [需求矩阵](docs/01-requirements.md)
-- [架构](docs/02-architecture.md) · [运行决策](docs/adr/001-runtime.md) · [接口](docs/04-interface-design.md) · [连接时序](docs/05-process-design.md)
-- [Git 流程](docs/13-git-workflow.md) · [阶段报告](docs/learning/01-project-init.md) · [面试复习](docs/14-interview.md) · [贡献指南](CONTRIBUTING.md) · [协作规则](AGENTS.md)
-- [版本记录](CHANGELOG.md) · [发布清单](docs/release.md)
+- `FRP_SERVER` 填 ECS 公网 IP 或域名，不带协议和端口。
+- `FRP_TOKEN` 与服务端一致。
+- `DEMO_HOST` 默认是 `host.docker.internal`。如果容器无法解析或连接它，改填容器能访问的后端地址。
 
-执行 `git log --graph --oneline --decorate --all` 查看分支历史。执行 `git log --first-parent --oneline develop` 查看按阶段集成的节点。
+从允许访问的外部网络运行 `curl -i http://<ECS公网IP>:18000/`，与本机响应的状态码和内容对比。
+
+## 维护
+
+在对应目录运行 `docker compose logs --tail 50` 排错，`docker compose down` 停止。修改 `.env` 或 TOML 后运行 `docker compose up -d --force-recreate`。
+
+在 `client/config/proxies/demo.toml` 中修改本地端口 `localPort` 和公网端口 `remotePort`。公网端口须在服务端允许的 18000–18099 范围内，并同步检查入站规则。
+
+直接在 main 提交和推送。只提交模板，勿提交真实地址、凭据或日志。
