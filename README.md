@@ -33,6 +33,8 @@ curl -i http://127.0.0.1:8000/
 
 ## 维护
 
+脚本优先直接访问 Docker。若本机默认套接字拒绝访问，无论账号尚未入组还是组权限尚未生效，脚本都会尝试通过 `sudo` 以当前用户和 `docker` 组运行 Docker 命令。按提示输入系统密码即可，无需 `newgrp`。脚本不会修改组成员或套接字权限。非交互运行时需已有 Docker 权限或无需输入密码的 sudo 授权。
+
 ```sh
 ./deploy.sh client check    # 用临时容器校验配置，可能拉取镜像
 ./deploy.sh client status   # 查看容器状态
