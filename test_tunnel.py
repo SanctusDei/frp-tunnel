@@ -39,7 +39,7 @@ def check(host, port, expected):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="./deploy.sh client test", description=__doc__)
     parser.add_argument("--bind", default="127.0.0.1", help="本机回环或 Docker 网桥 IPv4")
     parser.add_argument("--server", help="ECS IP 或域名，默认读取 client/.env")
     parser.add_argument("--local", action="store_true", help="仅检查本地测试服务")
