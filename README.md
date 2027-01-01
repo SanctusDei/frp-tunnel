@@ -31,6 +31,27 @@ curl -i http://127.0.0.1:8000/
 
 从允许访问的外部网络运行 `curl -i http://<ECS公网IP>:18000/`，与本机响应的状态码和内容对比。
 
+### 验证内网穿透
+
+先启动两端，确保 demo 的本地端口（默认 8000）空闲。在客户端仓库根目录用 Python 3.11 或更高版本执行：
+
+```sh
+python3 test_tunnel.py
+```
+
+脚本读取 `client/.env` 中的 `FRP_SERVER` 和 `demo.toml` 中的端口，临时启动 HTTP 服务，再请求 ECS 入口。只有本地和入口都返回 HTTP 200 且正文与本次随机标识一致才显示 PASS。默认检查结束即关闭服务。可用 `--server 域名或IP` 指定入口。
+
+- `python3 test_tunnel.py --local` 只验证本地服务，不访问 ECS。
+- `python3 test_tunnel.py --wait` 保持服务运行。手机切到移动网络，打开终端显示的 ECS 地址，比对完整标识，按 Ctrl+C 停止。手机来源也需要有访问权限。
+
+原生 Linux 下，如果 frpc 容器无法访问宿主机回环地址，先用以下命令查询客户端 Docker 网桥的网关：
+
+```sh
+docker network inspect frp-tunnel-client_default --format '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+将 `client/.env` 中的 `DEMO_HOST` 改为查到的网关地址，执行 `./deploy.sh client`，再运行 `python3 test_tunnel.py --bind 网关地址`。这会让同一网桥上的容器也能访问测试服务。若其他代理共用该变量，请先确认影响，测试后按需恢复并重新部署。
+
 ### 修改客户端地址或 Token
 
 运行 `./deploy.sh client config`，依次输入 ECS 地址和 Token。按回车保留已有值，Token 输入时隐藏。两项都保留时跳过重启。
