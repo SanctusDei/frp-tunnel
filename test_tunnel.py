@@ -5,6 +5,8 @@ import argparse
 import ipaddress
 import re
 import secrets
+import socket
+import subprocess
 import sys
 import threading
 import tomllib
@@ -36,6 +38,19 @@ def check(host, port, expected):
             raise ValueError("响应内容与本次测试标识不一致")
     finally:
         conn.close()
+
+
+def route_hint(host):
+    try:
+        address = socket.gethostbyname(host)
+        route = subprocess.check_output(
+            ["ip", "-4", "route", "get", address], timeout=2, stderr=subprocess.DEVNULL
+        ).decode()
+    except (OSError, subprocess.SubprocessError):
+        return
+    match = re.search(r"\bdev ((?:tun|utun|tap|wg)\S*)", route)
+    if match:
+        print(f"提示：入口流量经过 {match[1]}，若测试失败请检查代理或 VPN 分流规则。")
 
 
 def main():
@@ -79,12 +94,21 @@ def main():
             print("本地 HTTP 200，预期正文为", expected.decode().strip())
             result = 0
             if host:
+                route_hint(host)
                 print(f"正在检查 http://{host}:{remote}/", flush=True)
                 try:
                     check(host, remote, expected)
                     print("PASS  指定入口返回 HTTP 200，正文与本地一致")
                 except (OSError, HTTPException, ValueError) as exc:
-                    print(f"FAIL  入口检查失败：{exc}。请检查代理注册、入站规则和 DEMO_HOST。", file=sys.stderr)
+                    if isinstance(exc, TimeoutError):
+                        hint = "检查 ECS 入站规则和路由"
+                    elif isinstance(exc, ConnectionRefusedError):
+                        hint = "检查 frps 是否监听入口端口及 demo 注册状态"
+                    elif isinstance(exc, (ConnectionResetError, HTTPException)):
+                        hint = "检查 frpc 到测试地址的连通性及代理分流"
+                    else:
+                        hint = "检查入口地址、端口及 demo 代理配置"
+                    print(f"FAIL  {exc}。{hint}。", file=sys.stderr)
                     result = 1
             if args.wait:
                 print("测试服务运行中，按 Ctrl+C 停止。", flush=True)

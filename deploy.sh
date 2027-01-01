@@ -12,10 +12,16 @@ if [[ $action == test ]]; then
   [[ $1 == client ]] || fail "请使用 ./deploy.sh client test 验证穿透"
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
     fail "测试需要 Python 3.11 或更高版本"
-  shift 2
-  exec python3 "$(dirname -- "$0")/test_tunnel.py" "$@"
+  for arg in "${@:3}"; do
+    case $arg in
+      --local|--bind|--bind=*|-h|--help)
+        shift 2
+        exec python3 "$(dirname -- "$0")/test_tunnel.py" "$@" ;;
+    esac
+  done
+else
+  [[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down 或 client test"
 fi
-[[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down 或 client test"
 
 [[ $action != config || $1 == client ]] || fail "请使用 ./deploy.sh client config 修改客户端配置"
 
@@ -51,6 +57,18 @@ check_engine() {
   engine+=(-u "$user" -g docker -- docker --host "$endpoint")
   "${engine[@]}" info >/dev/null ||
     fail "临时使用 docker 组失败，请检查 sudo 授权及 Docker 套接字权限。"
+}
+
+# Compose run 创建项目网络后再查询网关，避免依赖固定网段。
+client_gateway() {
+  local platform gateway
+  platform=$("${engine[@]}" info --format '{{.OSType}} {{.OperatingSystem}}') || return 1
+  if [[ $platform == linux* && $platform != *"Docker Desktop"* ]]; then
+    gateway=$("${engine[@]}" network inspect frp-tunnel-client_default \
+      --format '{{(index .IPAM.Config 0).Gateway}}') || return 1
+    [[ $gateway =~ ^[0-9]+(\.[0-9]+){3}$ ]] || return 1
+    echo "$gateway"
+  fi
 }
 
 # 普通部署只补齐空项，不执行 .env 中的内容。
@@ -140,11 +158,38 @@ unset FRP_TOKEN FRP_SERVER DEMO_HOST
 compose config -q || fail "请检查 $1/.env 和 compose.yaml"
 check_engine
 case $action in
+  test)
+    cid=$(compose ps -q frpc)
+    [[ -n $cid ]] || fail "客户端未运行，请先执行 ./deploy.sh client"
+    backend=$("${engine[@]}" inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" |
+      sed -n 's/^DEMO_HOST=//p')
+    gateway=$(client_gateway) || fail "无法获取 Docker 网关，请用 --bind 指定监听地址"
+    if [[ $backend == host.docker.internal && -n $gateway ]]; then
+      fail "当前容器仍使用旧地址，请先执行 ./deploy.sh client 适配网桥，再重新测试"
+    fi
+    shift 2
+    if [[ -n $gateway && $backend == "$gateway" ]]; then
+      exec python3 ../test_tunnel.py --bind "$gateway" "$@"
+    fi
+    [[ $backend == host.docker.internal ]] || fail "检测到自定义后端，请用 --bind 指定本机测试地址"
+    exec python3 ../test_tunnel.py "$@"
+    ;;
   status) compose ps -a ;;
   down) compose down ;;
   check|up|config)
     compose run --rm --no-deps -T "$service" verify -c "/etc/frp/$service.toml" >/dev/null 2>&1 ||
       fail "配置校验失败，请检查镜像是否可拉取、.env 和 TOML 配置"
+    override=()
+    if [[ $1 == client && $action != check ]] &&
+       compose config --environment | grep -Fx 'DEMO_HOST=host.docker.internal' >/dev/null; then
+      gateway=$(client_gateway) || fail "无法获取客户端网桥 IPv4，请检查 Docker 网络或手动设置 DEMO_HOST"
+      if [[ -n $gateway ]]; then
+        echo "Linux Docker 网桥后端：$gateway"
+        # 用临时 Compose 文件覆盖默认值，兼容 sudo 清理环境变量的情况。
+        printf 'services:\n  frpc:\n    environment:\n      DEMO_HOST: "%s"\n' "$gateway" > "$tmp.new"
+        override=(-f "$tmp.new")
+      fi
+    fi
     echo "$service 配置校验通过"
     if [[ $action == up || $action == config ]]; then
       if [[ $action == config ]]; then
@@ -152,7 +197,7 @@ case $action in
         env_file=.env
         echo "已保存 client/.env，正在重新部署。"
       fi
-      compose up -d --force-recreate --wait --wait-timeout 30
+      compose "${override[@]}" up -d --force-recreate --wait --wait-timeout 30
       compose ps
       echo "容器已启动，请从外部验证隧道连通性。"
     fi

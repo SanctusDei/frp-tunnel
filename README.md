@@ -14,12 +14,11 @@
 
 TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙只允许所需来源。Token 用于 frpc 认证，访问者无需 Token 即可访问转发的 HTTP 服务。
 
-## 2. 内网客户端（WSL + Docker Desktop）
+## 2. 内网客户端（Linux 或 Docker Desktop）
 
-启动本机 HTTP 服务后执行以下命令，按提示输入 ECS 地址和服务端 Token（输入时隐藏）。
+在客户端仓库根目录执行以下命令，按提示输入 ECS 地址和服务端 Token（输入时隐藏）。
 
 ```sh
-curl -i http://127.0.0.1:8000/
 ./deploy.sh client
 ```
 
@@ -27,7 +26,7 @@ curl -i http://127.0.0.1:8000/
 
 - `FRP_SERVER` 填 ECS 公网 IP 或域名，不带协议和端口。
 - `FRP_TOKEN` 与服务端一致。
-- `DEMO_HOST` 默认是 `host.docker.internal`。如果容器无法解析或连接它，改填容器能访问的后端地址。
+- `DEMO_HOST` 默认是 `host.docker.internal`。保留默认值即可自动适配。Docker Desktop 使用此域名，原生 Linux 部署时动态采用项目网桥的 IPv4 网关，不改写 `.env`。自定义地址保持原样。
 
 从允许访问的外部网络运行 `curl -i http://<ECS公网IP>:18000/`，与本机响应的状态码和内容对比。
 
@@ -44,13 +43,13 @@ curl -i http://127.0.0.1:8000/
 - `./deploy.sh client test --local` 只验证本地服务，不访问 ECS。
 - `./deploy.sh client test --wait` 保持服务运行。手机切到移动网络，打开终端显示的 ECS 地址，比对完整标识，按 Ctrl+C 停止。手机来源也需要有访问权限。
 
-原生 Linux 下，如果 frpc 容器无法访问宿主机回环地址，先用以下命令查询客户端 Docker 网桥的网关：
+### 网络适配
 
-```sh
-docker network inspect frp-tunnel-client_default --format '{{(index .IPAM.Config 0).Gateway}}'
-```
+升级后先执行一次 `./deploy.sh client` 重建客户端，再运行 `./deploy.sh client test`。测试读取运行中 frpc 的后端地址，原生 Linux 自动监听项目网桥，Docker Desktop 使用回环地址。网桥上的其他容器也能访问临时测试服务。使用自定义后端时，可用 `./deploy.sh client test --bind 本机内网IPv4` 指定监听地址。
 
-将 `client/.env` 中的 `DEMO_HOST` 改为查到的网关地址，执行 `./deploy.sh client`，再运行 `./deploy.sh client test --bind 网关地址`。这会让同一网桥上的容器也能访问测试服务。若其他代理共用该变量，请先确认影响，测试后按需恢复并重新部署。
+自动适配仅在通过部署脚本启动客户端时生效，直接运行 `docker compose up` 会使用文件中的原值。共用 `DEMO_HOST` 的代理都会受影响。实际业务服务需要监听容器能访问的地址，原生 Linux 上只监听 `127.0.0.1` 的应用无法从网桥访问。
+
+如果入口路由经过 TUN 或 VPN，测试会在系统提供 `ip` 命令时提示接口名称。该提示不代表连接失败，脚本不会修改系统路由。
 
 ### 修改客户端地址或 Token
 
