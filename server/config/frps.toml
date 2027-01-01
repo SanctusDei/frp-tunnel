@@ -2,6 +2,6 @@ bindPort = 7000
 auth.method = "token"
 auth.token = "{{ .Envs.FRP_TOKEN }}"
 transport.tls.force = true
-allowPorts = [{ start = 18000, end = 18099 }]
+allowPorts = [{ start = 6001, end = 6010 }, { start = 18000, end = 18099 }]
 log.to = "console"
 log.level = "info"

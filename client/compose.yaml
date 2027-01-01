@@ -7,6 +7,9 @@ services:
       FRP_TOKEN: ${FRP_TOKEN:?请配置随机凭据}
       FRP_SERVER: ${FRP_SERVER:?请指定服务端}
       DEMO_HOST: ${DEMO_HOST:?请指定已验证的后端地址}
+      SSH_HOST: ${SSH_HOST:-host.docker.internal}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./config:/etc/frp:ro
     restart: unless-stopped

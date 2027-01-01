@@ -69,6 +69,8 @@ TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙�
 
 服务端将 `client` 换成 `server`。修改配置后重新运行部署命令，会重建该端容器并短暂中断连接。排错可进入对应目录执行 `docker compose logs --tail 50`。
 
-在 `client/config/proxies/demo.toml` 中修改本地端口 `localPort` 和公网端口 `remotePort`。公网端口须在服务端允许的 18000–18099 范围内，并同步检查入站规则。
+在 `client/config/proxies/demo.toml` 中修改本地端口 `localPort` 和公网端口 `remotePort`。HTTP 示例使用 18000–18099 范围内的公网端口，并同步检查入站规则。
 
 直接在 main 提交和推送。只提交模板，勿提交真实地址、凭据或日志。
+
+服务端另允许 6001–6010，其中 TCP 6001 供客户端 `ssh.toml` 转发到 `SSH_HOST:22`。请在 ECS 安全组和防火墙中仅对受信任来源开放该端口。从外网运行 `ssh -p 6001 用户名@ECS公网IP`，使用内网主机的账号登录。

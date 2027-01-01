@@ -1,0 +1,6 @@
+[[proxies]]
+name = "ubuntu-ssh"
+type = "tcp"
+localIP = "{{ .Envs.SSH_HOST }}"
+localPort = 22
+remotePort = 6001
