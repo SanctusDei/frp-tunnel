@@ -21,3 +21,7 @@ logs/
 *~
 
 __pycache__/
+
+# 项目 Python 环境和本地工具
+/.venv/
+/.tools/

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """通过临时 HTTP 服务或已有 HTTP 服务验证指定 TCP 代理，仅依赖 Python 3.11+ 标准库。"""
 
 import argparse
@@ -10,12 +9,10 @@ import socket
 import subprocess
 import sys
 import threading
-from proxy import proxies
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-CLIENT = Path(__file__).resolve().parent / "client"
+from .config import CLIENT, proxies
 
 
 def server_address():

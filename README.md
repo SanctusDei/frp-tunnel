@@ -2,6 +2,46 @@
 
 公网访问 `ECS:18000` → frps → frpc → 本机 HTTP 服务 `:8000`。两端使用 Docker Compose 和 frp v0.73.0。
 
+## 使用短命令
+
+首次成功运行 `./deploy.sh client` 或 `./deploy.sh server` 后，脚本自动创建 `~/.local/bin/frp`，链接到当前仓库的 `deploy.sh`。重复部署会复用已有链接。若 PATH 中已有其他 `frp` 命令或目标文件已存在，自动安装会跳过，不影响部署。
+
+需要提前安装时可运行 `./deploy.sh install`。如果 `~/.local/bin` 不在 PATH 中，按提示将 `export PATH="$HOME/.local/bin:$PATH"` 加入 Shell 配置并重新打开终端。
+
+```sh
+frp help
+frp c list                      # client 简写为 c
+frp c add web 3000
+frp c test web --http /health
+frp s list                      # server 简写为 s
+frp env status
+```
+
+下文的 `./deploy.sh` 都可替换为 `frp`。单独运行 `frp c` 或 `frp s` 会重建对应容器。移动仓库前可用 `unlink ~/.local/bin/frp` 移除本项目的链接，再在新位置安装。
+
+## 项目结构
+
+```text
+deploy.sh             统一命令入口
+scripts/
+  runtime.sh          uv 和 Python 环境
+  help.sh             命令帮助
+  docker.sh           Docker 权限、Compose 和网桥
+  dotenv.sh           生成和更新部署用的 .env
+frp_tunnel/
+  config.py           共享路径和 TOML 读取
+  proxy.py            客户端代理管理
+  ports.py            服务端端口白名单
+  tunnel.py           HTTP 穿透验证
+client/               frpc 的 Compose、配置和代理文件
+server/               frps 的 Compose 和配置
+tests/                自动化测试
+pyproject.toml        Python 项目配置
+uv.lock               uv 依赖锁定文件
+```
+
+部署时保留完整仓库结构，使用 `./deploy.sh` 调用各模块。客户端和服务端原有的配置文件无需迁移。
+
 ## 查看使用说明
 
 ```sh
@@ -12,6 +52,20 @@
 ```
 
 前三种用法也支持 `-h` 和 `--help`。直接运行 `./deploy.sh` 显示总帮助，单独指定 `client` 或 `server` 则会执行部署。
+
+## Python 环境管理
+
+```sh
+./deploy.sh env setup     # 初始化或同步项目环境
+./deploy.sh env status    # 查看 uv 路径和 Python 版本
+./deploy.sh env test      # 运行本地回归测试，使用临时目录和本机回环端口
+```
+
+已有 `uv` 时可直接运行 `./deploy.sh client list` 等命令。脚本优先使用项目内的 uv，其次使用 PATH 中的 uv。运行 Python 命令时，`uv run --locked` 按 `pyproject.toml` 和 `uv.lock` 自动准备项目的 `.venv`，无需手动激活。首次运行可能需要联网下载兼容的 Python。
+
+没有 uv 时，`env setup` 会通过 `python3 -m pip` 将 uv 0.14.0 安装到项目的 `.tools/uv`。若机器没有 pip，可自行安装 uv 后再次运行。跳过初始化且没有 uv 时，脚本仍可直接使用现有 Python 3.11+。当前项目仅依赖标准库。
+
+部署、查看容器状态和停止容器仍只走原来的 Bash 和 Docker 流程。环境管理不会修改 `client/.env`、`server/.env` 或重启容器。
 
 ## 1. 公网服务器（Linux）
 

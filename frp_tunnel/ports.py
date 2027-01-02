@@ -4,12 +4,11 @@ import argparse
 import os
 import re
 import tempfile
-from pathlib import Path
+import tomllib
 from itertools import groupby
+from pathlib import Path
 
-from proxy import ROOT, tomllib
-
-SERVER = ROOT / "server/config/frps.toml"
+from .config import ROOT, SERVER
 
 
 def interval(start, end):

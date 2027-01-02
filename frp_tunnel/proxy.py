@@ -3,16 +3,10 @@ import argparse
 import os
 import re
 import tempfile
+import tomllib
 from pathlib import Path
 
-try:
-    import tomllib
-except ImportError:
-    raise SystemExit("管理配置需要 Python 3.11 或更高版本")
-
-ROOT = Path(__file__).resolve().parent
-CONFIG = ROOT / "client/config"
-PROXIES = CONFIG / "proxies"
+from .config import PROXIES, ROOT, SERVER, proxies, read_config
 
 
 def port(value):
@@ -20,17 +14,6 @@ def port(value):
     if not 1 <= number <= 65535:
         raise argparse.ArgumentTypeError("端口范围为 1–65535")
     return number
-
-
-def read_config(path):
-    with path.open("rb") as f:
-        return tomllib.load(f)
-
-
-def proxies():
-    for path in [CONFIG / "frpc.toml", *sorted(PROXIES.glob("*.toml"))]:
-        for proxy in read_config(path).get("proxies", []):
-            yield path, proxy
 
 
 def show_proxies(args):
@@ -101,7 +84,7 @@ def add_proxy(args):
         if proxy.get("type", "tcp") == "tcp" and "remotePort" in proxy:
             used.add(proxy["remotePort"])
 
-    rules = read_config(ROOT / "server/config/frps.toml").get("allowPorts", [])
+    rules = read_config(SERVER).get("allowPorts", [])
 
     def allowed(number):
         return not rules or any(
