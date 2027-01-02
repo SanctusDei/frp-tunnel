@@ -7,7 +7,7 @@ from pathlib import Path
 try:
     import tomllib
 except ImportError:
-    raise SystemExit("管理代理需要 Python 3.11 或更高版本")
+    raise SystemExit("管理配置需要 Python 3.11 或更高版本")
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "client/config"
@@ -26,6 +26,34 @@ def read_config(path):
         return tomllib.load(f)
 
 
+def proxies():
+    for path in [CONFIG / "frpc.toml", *sorted(PROXIES.glob("*.toml"))]:
+        for proxy in read_config(path).get("proxies", []):
+            yield path, proxy
+
+
+def show_proxies(args):
+    found = False
+    for path, proxy in proxies():
+        if args.name is not None and proxy["name"] != args.name:
+            continue
+        name = proxy["name"]
+        kind = proxy.get("type", "tcp")
+        remote = proxy.get("remotePort", "-")
+        local = f"{proxy.get('localIP', '127.0.0.1')}:{proxy.get('localPort', '-')}"
+        if args.detail:
+            print(f"代理 {name} ({kind})\n  公网端口 {remote} → {local}\n  文件 {path.relative_to(ROOT)}")
+        else:
+            if not found:
+                print(f"{'NAME':20} {'TYPE':8} {'REMOTE':8} LOCAL")
+            print(f"{name:20} {kind:8} {remote!s:8} {local}")
+        found = True
+    if not found:
+        if args.name is not None:
+            raise ValueError(f"未找到代理 {args.name}")
+        print("暂无代理")
+
+
 def add_proxy(args):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.name):
         raise ValueError("名称请用字母或数字开头，只允许字母、数字、下划线和短横线")
@@ -34,12 +62,11 @@ def add_proxy(args):
         raise ValueError(f"{target.name} 已存在")
 
     used = set()
-    for path in [CONFIG / "frpc.toml", *PROXIES.glob("*.toml")]:
-        for proxy in read_config(path).get("proxies", []):
-            if proxy["name"] == args.name:
-                raise ValueError(f"代理名称已在 {path.name} 中使用")
-            if proxy.get("type", "tcp") == "tcp" and "remotePort" in proxy:
-                used.add(proxy["remotePort"])
+    for path, proxy in proxies():
+        if proxy["name"] == args.name:
+            raise ValueError(f"代理名称已在 {path.name} 中使用")
+        if proxy.get("type", "tcp") == "tcp" and "remotePort" in proxy:
+            used.add(proxy["remotePort"])
 
     rules = read_config(ROOT / "server/config/frps.toml").get("allowPorts", [])
 
@@ -92,6 +119,11 @@ def remove_proxy(args):
 def main():
     parser = argparse.ArgumentParser(prog="./deploy.sh client", description=__doc__)
     commands = parser.add_subparsers(required=True)
+    listing = commands.add_parser("list", help="列出本地代理配置")
+    listing.set_defaults(run=show_proxies, detail=False, name=None)
+    info = commands.add_parser("info", help="查看指定或全部代理详情")
+    info.set_defaults(run=show_proxies, detail=True)
+    info.add_argument("name", nargs="?", help="代理名称")
     add = commands.add_parser("add", help="新增 TCP 代理")
     add.set_defaults(run=add_proxy)
     remove = commands.add_parser("remove", help="按代理名称删除独立配置文件")
@@ -106,6 +138,8 @@ def main():
         args.run(args)
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))
+    if args.run is show_proxies:
+        return
     if args.apply:
         os.execl(ROOT / "deploy.sh", "./deploy.sh", "client")
     print("运行 ./deploy.sh client 使配置生效。")

@@ -2,16 +2,72 @@
 set -euo pipefail
 
 fail() { echo "$*" >&2; exit 1; }
+usage() {
+  local side=${1:-}
+  echo "用法：$0 ${side:-<client|server>} [命令] [参数]"
+  cat <<'HELP'
+
+部署与维护
+  up                       校验并重建容器（省略命令时默认执行）
+  check                    校验配置
+  status                   查看容器状态
+  down                     停止并移除容器
+  help, -h, --help         查看使用说明
+HELP
+  if [[ $side != server ]]; then
+    cat <<'HELP'
+
+客户端 client
+  config                   修改 ECS 地址和 Token
+  list                     列出代理
+  info [名称]              查看指定或全部代理详情
+  add 名称 本地端口 [公网端口] [--apply]
+                           新增 TCP 代理，省略公网端口时自动选择
+  remove 名称 [--apply]    删除独立代理文件
+  test [选项]              测试穿透，使用 test --help 查看选项
+
+  示例：./deploy.sh client add web 3000 18005 --apply
+        ./deploy.sh client info web
+HELP
+  fi
+  if [[ $side != client ]]; then
+    cat <<'HELP'
+
+服务端 server
+  list                     列出允许的代理端口
+  info [端口]              查看配置摘要或查询端口是否允许
+  add [port] 端口... [--apply]
+                           添加单个端口或端口范围
+  remove [port] 端口... [--apply]
+                           从白名单移除端口或范围
+
+  示例：./deploy.sh server add port 8080
+        ./deploy.sh server remove 8080 9000-9010
+  白名单操作不会修改安全组或防火墙。
+HELP
+  fi
+  cat <<'HELP'
+
+list 和 info 读取本地配置。add 和 remove 默认只修改本地文件。
+加 --apply 会在配置变更后立即校验并重建本机容器，短暂中断连接。
+HELP
+}
+
 case ${1:-} in
+  ''|help|-h|--help) usage; exit 0 ;;
   server) service=frps ;;
   client) service=frpc ;;
-  *) fail "用法：$0 server|client [up|config|check|status|down] 或 $0 client add|remove|test [选项]" ;;
+  *) fail "未知角色，请运行 $0 help 查看用法" ;;
 esac
 action=${2:-up}
-if [[ $action == add || $action == remove ]]; then
-  [[ $1 == client ]] || fail "请使用 ./deploy.sh client $action 管理代理"
+if [[ $action =~ ^(help|--help|-h)$ ]]; then
+  usage "$1"
+  exit 0
+elif [[ $action =~ ^(add|remove|list|info)$ ]]; then
+  script=proxy.py
+  if [[ $1 == server ]]; then script=ports.py; fi
   shift 2
-  exec python3 "$(dirname -- "$0")/proxy.py" "$action" "$@"
+  exec python3 "$(dirname -- "$0")/$script" "$action" "$@"
 elif [[ $action == test ]]; then
   [[ $1 == client ]] || fail "请使用 ./deploy.sh client test 验证穿透"
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
@@ -24,7 +80,7 @@ elif [[ $action == test ]]; then
     esac
   done
 else
-  [[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down 或 client add/remove/test"
+  [[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down、add、remove、list、info 或 client test"
 fi
 
 [[ $action != config || $1 == client ]] || fail "请使用 ./deploy.sh client config 修改客户端配置"

@@ -2,6 +2,17 @@
 
 公网访问 `ECS:18000` → frps → frpc → 本机 HTTP 服务 `:8000`。两端使用 Docker Compose 和 frp v0.73.0。
 
+## 查看使用说明
+
+```sh
+./deploy.sh help               # 全部命令
+./deploy.sh client help        # 客户端命令和示例
+./deploy.sh server help        # 服务端命令和示例
+./deploy.sh client add --help  # 查看具体参数
+```
+
+前三种用法也支持 `-h` 和 `--help`。直接运行 `./deploy.sh` 显示总帮助，单独指定 `client` 或 `server` 则会执行部署。
+
 ## 1. 公网服务器（Linux）
 
 两端都需要 Bash、Docker 和支持 `up --wait` 的 Compose 插件。在各自机器的仓库根目录执行命令。
@@ -56,6 +67,25 @@ TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙�
 运行 `./deploy.sh client config`，依次输入 ECS 地址和 Token。按回车保留已有值，Token 输入时隐藏。两项都保留时跳过重启。
 
 脚本先用临时配置校验，通过后保存到 `client/.env` 并重建客户端。校验无法确认服务端地址是否可达或 Token 是否匹配，请检查客户端登录日志和实际转发结果。
+
+## 查询代理和管理服务端端口
+
+以下命令需要 Python 3.11 或更高版本。查询读取本地 TOML，显示配置中的后端地址模板，不连接 Docker 或远端 ECS。
+
+```sh
+./deploy.sh client list                  # 代理名称、协议、公网端口和本地目标
+./deploy.sh client info web              # 查看映射和配置文件路径，省略名称查看全部
+./deploy.sh server list                  # 查看允许的代理端口
+./deploy.sh server info 8080             # 查询端口是否允许，省略端口查看完整配置摘要
+./deploy.sh server add port 8080         # 也可写 server add 8080
+./deploy.sh server add 9000-9010 9200    # 批量添加，自动合并相邻范围
+./deploy.sh server remove port 9005      # 从范围中移除单个端口
+./deploy.sh server remove 9000-9010 --apply
+```
+
+增删只修改本地 `server/config/frps.toml` 的 `allowPorts`。默认运行 `./deploy.sh server` 后生效，加 `--apply` 会在有变更时立即校验并重建本机服务端，短暂中断隧道。部署失败时文件保留变更。脚本拒绝清空白名单，以免解除端口限制。
+
+两端分开部署时，请同步更新两端仓库中的白名单，在 ECS 上部署服务端，并按需配置安全组和防火墙。允许端口后仍需通过 `client add` 创建映射。移除端口前请检查现有代理是否依赖它。
 
 ## 新增 TCP 代理
 
