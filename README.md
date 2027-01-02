@@ -57,6 +57,31 @@ TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙�
 
 脚本先用临时配置校验，通过后保存到 `client/.env` 并重建客户端。校验无法确认服务端地址是否可达或 Token 是否匹配，请检查客户端登录日志和实际转发结果。
 
+## 新增 TCP 代理
+
+需要 Python 3.11 或更高版本。以下命令任选一种，参数依次是名称、本地端口、可选的公网端口。
+
+```sh
+./deploy.sh client add web 3000                 # 自动选择公网端口
+./deploy.sh client add web 3000 18005           # 指定公网端口
+./deploy.sh client add web 3000 18005 --apply   # 创建后立即校验并重建客户端
+```
+
+脚本生成 `client/config/proxies/web.toml`，沿用 `DEMO_HOST`。默认只写文件，可批量添加后运行一次 `./deploy.sh client`。重建会短暂中断连接，部署失败时保留新文件。
+
+自动选择时从 18000–18099 取本仓库服务端允许、客户端配置未使用的第一个 TCP 端口。脚本不会查询远端占用情况，也不会修改安全组或防火墙。请核对 ECS 上的实际配置和入站规则。
+
+## 删除代理
+
+按 TOML 中的 `name` 删除独立配置文件。例如 `ssh.toml` 的代理名是 `ubuntu-ssh`。以下命令任选一种。
+
+```sh
+./deploy.sh client remove web           # 仅删除文件，稍后运行 ./deploy.sh client 生效
+./deploy.sh client remove web --apply   # 删除文件并立即校验、重建客户端
+```
+
+重名、符号链接或文件包含其他配置时会拒绝删除。部署失败不会自动恢复文件。删除 `demo` 会影响 `client test`，通过 SSH 隧道维护时请避免删除当前连接所依赖的代理。
+
 ## 维护
 
 脚本优先直接访问 Docker。若本机默认套接字拒绝访问，无论账号尚未入组还是组权限尚未生效，脚本都会尝试通过 `sudo` 以当前用户和 `docker` 组运行 Docker 命令。按提示输入系统密码即可，无需 `newgrp`。脚本不会修改组成员或套接字权限。非交互运行时需已有 Docker 权限或无需输入密码的 sudo 授权。

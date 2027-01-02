@@ -5,10 +5,14 @@ fail() { echo "$*" >&2; exit 1; }
 case ${1:-} in
   server) service=frps ;;
   client) service=frpc ;;
-  *) fail "用法：$0 server|client [up|config|check|status|down] 或 $0 client test [选项]" ;;
+  *) fail "用法：$0 server|client [up|config|check|status|down] 或 $0 client add|remove|test [选项]" ;;
 esac
 action=${2:-up}
-if [[ $action == test ]]; then
+if [[ $action == add || $action == remove ]]; then
+  [[ $1 == client ]] || fail "请使用 ./deploy.sh client $action 管理代理"
+  shift 2
+  exec python3 "$(dirname -- "$0")/proxy.py" "$action" "$@"
+elif [[ $action == test ]]; then
   [[ $1 == client ]] || fail "请使用 ./deploy.sh client test 验证穿透"
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
     fail "测试需要 Python 3.11 或更高版本"
@@ -20,7 +24,7 @@ if [[ $action == test ]]; then
     esac
   done
 else
-  [[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down 或 client test"
+  [[ $# -le 2 && $action =~ ^(up|config|check|status|down)$ ]] || fail "参数错误，请使用 up、config、check、status、down 或 client add/remove/test"
 fi
 
 [[ $action != config || $1 == client ]] || fail "请使用 ./deploy.sh client config 修改客户端配置"
