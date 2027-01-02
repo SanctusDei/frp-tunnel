@@ -43,13 +43,24 @@ TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙�
 
 ### 验证内网穿透
 
-先启动两端，确保 demo 的本地端口（默认 8000）空闲。测试需要 Python 3.11 或更高版本。在客户端仓库根目录执行以下命令。
+使用 Python 3.11 或更高版本。先运行 `./deploy.sh client list` 查看代理名称。已有 HTTP 服务时选择内容稳定、无需认证的只读路径，例如
+
+```sh
+./deploy.sh client test web --http /health
+./deploy.sh client test web --http /health --local
+```
+
+将 `web` 换成实际代理名。`--http` 不启动临时服务，会向本地和公网入口分别发送 GET 请求。两端均返回 HTTP 200 且非空正文完全一致（最多 1 MiB）才显示 PASS。动态内容或按 Host 区分的站点可能返回不同正文，两个站点返回相同内容也不能证明请求到达同一个进程。`--local` 只检查本地。两种模式均针对 TCP 映射上的明文 HTTP，不适用于 SSH 或 HTTPS 服务。
+
+若本地端口空闲，可用 `./deploy.sh client test web` 临时启动 HTTP 服务，通过一次性随机标识验证穿透。省略名称时默认测试 `demo`。非 `DEMO_HOST` 的模板地址需显式指定 `--bind`。
+
+先启动两端，确保 demo 的本地端口（默认 8000）空闲。在客户端仓库根目录执行以下命令。
 
 ```sh
 ./deploy.sh client test
 ```
 
-脚本读取 `client/.env` 中的 `FRP_SERVER` 和 `demo.toml` 中的端口，临时启动 HTTP 服务，再请求 ECS 入口。只有本地和入口都返回 HTTP 200 且正文与本次随机标识一致才显示 PASS。默认检查结束即关闭服务。可用 `./deploy.sh client test --server 域名或IP` 指定入口。
+脚本读取 `client/.env` 中的 `FRP_SERVER` 和所选代理配置中的端口，临时启动 HTTP 服务，再请求 ECS 入口。只有本地和入口都返回 HTTP 200 且正文与本次随机标识一致才显示 PASS。默认检查结束即关闭服务。可用 `./deploy.sh client test --server 域名或IP` 指定入口。
 
 - `./deploy.sh client test --local` 只验证本地服务，不访问 ECS。
 - `./deploy.sh client test --wait` 保持服务运行。手机切到移动网络，打开终端显示的 ECS 地址，比对完整标识，按 Ctrl+C 停止。手机来源也需要有访问权限。
@@ -87,17 +98,17 @@ TCP 7000 供客户端连接，18000 供访问者使用。安全组和防火墙�
 
 两端分开部署时，请同步更新两端仓库中的白名单，在 ECS 上部署服务端，并按需配置安全组和防火墙。允许端口后仍需通过 `client add` 创建映射。移除端口前请检查现有代理是否依赖它。
 
-## 新增 TCP 代理
+## 新增或修改 TCP 代理
 
-需要 Python 3.11 或更高版本。以下命令任选一种，参数依次是名称、本地端口、可选的公网端口。
+需要 Python 3.11 或更高版本。同名时直接更新。参数依次是名称、本地端口、可选的公网端口。
 
 ```sh
-./deploy.sh client add web 3000                 # 自动选择公网端口
-./deploy.sh client add web 3000 18005           # 指定公网端口
-./deploy.sh client add web 3000 18005 --apply   # 创建后立即校验并重建客户端
+./deploy.sh client add web 3000                 # 首次新增，自动选择公网端口
+./deploy.sh client add web 3001                 # 修改本地端口，保留原公网端口
+./deploy.sh client add web 3001 18005 --apply   # 修改公网端口并立即部署
 ```
 
-脚本生成 `client/config/proxies/web.toml`，沿用 `DEMO_HOST`。默认只写文件，可批量添加后运行一次 `./deploy.sh client`。重建会短暂中断连接，部署失败时保留新文件。
+新增时生成 `client/config/proxies/web.toml`，沿用 `DEMO_HOST`。修改时按 TOML 中的 `name` 查找原文件，只更新端口，保留后端地址、注释及其他设置。重名、非 TCP、符号链接或单文件多个代理时拒绝修改。默认只写文件，可批量添加后运行一次 `./deploy.sh client`。重建会短暂中断连接，部署失败时保留写入的配置。
 
 自动选择时从 18000–18099 取本仓库服务端允许、客户端配置未使用的第一个 TCP 端口。脚本不会查询远端占用情况，也不会修改安全组或防火墙。请核对 ECS 上的实际配置和入站规则。
 

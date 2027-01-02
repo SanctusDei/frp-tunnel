@@ -3,6 +3,8 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 
@@ -11,7 +13,7 @@ class ConfigCLI(unittest.TestCase):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         self.root = Path(workspace.name)
-        for script in ("deploy.sh", "ports.py", "proxy.py"):
+        for script in ("deploy.sh", "ports.py", "proxy.py", "test_tunnel.py"):
             shutil.copy(Path(__file__).with_name(script), self.root)
         self.server = self.root / "server/config/frps.toml"
         self.server.parent.mkdir(parents=True)
@@ -40,6 +42,37 @@ class ConfigCLI(unittest.TestCase):
             self.assertNotIn("client add", server)
         self.assertIn("--apply", self.cli("client add --help"))
 
+    def test_existing_http(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200 if self.path == "/health" else 404)
+                self.end_headers()
+                self.wfile.write(self.server.body)
+
+            def log_message(self, *args):
+                pass
+
+        def serve():
+            server = HTTPServer(("127.0.0.1", 0), Handler)
+            server.body = b"healthy"
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+            return server
+
+        local, remote = serve(), serve()
+        self.cli(f"server add {remote.server_port}")
+        self.cli(f"client add web {local.server_port} {remote.server_port}")
+        command = "client test web --bind 127.0.0.1 --server 127.0.0.1 --http /health"
+        self.assertIn("PASS", self.cli(command))
+        remote.body = b"another service"
+        self.cli(command, False)
+        report = self.cli(command.replace("/health", "/missing"), False)
+        self.assertEqual(report.count("HTTP 404"), 2)
+        self.assertIn("公网入口", report)
+        self.cli("client test web --local --http /missing", False)
+        self.cli("client test unknown --local", False)
+
     def test_mapping(self):
         self.cli("client add web 3000 8080", False)
         self.cli("server add port 8080")
@@ -49,6 +82,29 @@ class ConfigCLI(unittest.TestCase):
         self.assertIn("3000", self.cli("client info"))
         self.cli("client remove web")
         self.cli("client info web", False)
+
+    def test_update_by_name(self):
+        self.cli("server add 18000-18002")
+        self.cli("client add web 3000")
+        folder = self.root / "client/config/proxies"
+        original = folder / "web.toml"
+        path = original.rename(folder / "custom.toml")
+        source = path.read_text().replace("DEMO_HOST", "CUSTOM_HOST").replace("3000", "3000 # local")
+        source += "transport.useEncryption = true\n"
+        path.write_text(source)
+        self.cli("client add web 3001")
+        self.assertFalse(original.exists())
+        self.assertEqual(path.read_text(), source.replace("3000", "3001"))
+        self.cli("client add web 3000 18001")
+        expected = source.replace("18000", "18001")
+        self.assertEqual(path.read_text(), expected)
+        self.cli("client add other 4000 18000")
+        self.cli("client add web 3002 18000", False)
+        self.cli("client add web 3002 65535", False)
+        original.write_text(source)
+        self.cli("client add web 3002", False)
+        self.assertEqual(path.read_text(), expected)
+        self.assertEqual(original.read_text(), source)
 
     def test_ranges(self):
         self.cli("server add 9000-9005 9004-9009 9010")

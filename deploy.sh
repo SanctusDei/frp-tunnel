@@ -22,12 +22,13 @@ HELP
   list                     列出代理
   info [名称]              查看指定或全部代理详情
   add 名称 本地端口 [公网端口] [--apply]
-                           新增 TCP 代理，省略公网端口时自动选择
+                           新增或更新同名 TCP 代理，省略公网端口时新增自动选择、修改保留原值
   remove 名称 [--apply]    删除独立代理文件
-  test [选项]              测试穿透，使用 test --help 查看选项
+  test [名称] [选项]       测试穿透，默认 demo，使用 test --help 查看选项
 
   示例：./deploy.sh client add web 3000 18005 --apply
         ./deploy.sh client info web
+        ./deploy.sh client test web --http /health
 HELP
   fi
   if [[ $side != client ]]; then
@@ -229,7 +230,7 @@ case $action in
     fi
     shift 2
     if [[ -n $gateway && $backend == "$gateway" ]]; then
-      exec python3 ../test_tunnel.py --bind "$gateway" "$@"
+      FRP_TEST_GATEWAY="$gateway" exec python3 ../test_tunnel.py "$@"
     fi
     [[ $backend == host.docker.internal ]] || fail "检测到自定义后端，请用 --bind 指定本机测试地址"
     exec python3 ../test_tunnel.py "$@"

@@ -2,6 +2,7 @@
 import argparse
 import os
 import re
+import tempfile
 from pathlib import Path
 
 try:
@@ -54,17 +55,49 @@ def show_proxies(args):
         print("暂无代理")
 
 
+def update_ports(path, proxy, local, remote):
+    if path.parent != PROXIES or path.is_symlink():
+        raise ValueError("只能更新 proxies 目录下的独立普通文件")
+    source = path.read_bytes().decode("utf-8")
+    config = tomllib.loads(source)
+    if config.get("proxies") != [proxy]:
+        raise ValueError(f"{path.name} 包含多个代理或已变化，请手动检查")
+    updated = source
+    for key, value in (("localPort", local), ("remotePort", remote)):
+        if proxy.get(key) == value:
+            continue
+        pattern = rf"(?m)^([ \t]*{key}[ \t]*=[ \t]*)[0-9_]+(?=[ \t]*(?:#|\r?$))"
+        updated, count = re.subn(pattern, lambda m: m[1] + str(value), updated)
+        if count != 1:
+            raise ValueError(f"无法安全修改 {path.name} 中的 {key}，请手动检查")
+    config["proxies"][0].update(localPort=local, remotePort=remote)
+    if tomllib.loads(updated) != config:
+        raise ValueError("更新会影响其他配置，已取消")
+    if updated != source:
+        with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+            temp = Path(directory) / path.name
+            temp.write_bytes(updated.encode("utf-8"))
+            temp.chmod(path.stat().st_mode & 0o777)
+            temp.replace(path)
+    action = "已更新" if updated != source else "配置未变化"
+    print(f"{action} {path.relative_to(ROOT)}，公网 TCP {remote} → 本地端口 {local}", flush=True)
+
+
 def add_proxy(args):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.name):
         raise ValueError("名称请用字母或数字开头，只允许字母、数字、下划线和短横线")
     target = PROXIES / f"{args.name}.toml"
-    if target.exists():
-        raise ValueError(f"{target.name} 已存在")
+    existing = None
 
     used = set()
     for path, proxy in proxies():
         if proxy["name"] == args.name:
-            raise ValueError(f"代理名称已在 {path.name} 中使用")
+            if existing is not None:
+                raise ValueError(f"代理 {args.name} 重名，请手动检查")
+            if proxy.get("type", "tcp") != "tcp":
+                raise ValueError("只能更新 TCP 代理")
+            target, existing = path, proxy
+            continue
         if proxy.get("type", "tcp") == "tcp" and "remotePort" in proxy:
             used.add(proxy["remotePort"])
 
@@ -78,6 +111,10 @@ def add_proxy(args):
         )
 
     remote = args.remote
+    if existing is not None and remote is None:
+        remote = existing["remotePort"]
+        if type(remote) is not int or not 1 <= remote <= 65535:
+            raise ValueError("请显式指定有效的公网端口")
     if remote is None:
         remote = next((n for n in range(18000, 18100) if n not in used and allowed(n)), None)
         if remote is None:
@@ -86,6 +123,10 @@ def add_proxy(args):
         raise ValueError(f"公网 TCP 端口 {remote} 已在本地配置中使用")
     if not allowed(remote):
         raise ValueError(f"公网端口 {remote} 不在 server/config/frps.toml 的 allowPorts 中")
+
+    if existing is not None:
+        update_ports(target, existing, args.local, remote)
+        return
 
     with target.open("x", encoding="utf-8") as f:
         f.write(f'''[[proxies]]
@@ -124,7 +165,7 @@ def main():
     info = commands.add_parser("info", help="查看指定或全部代理详情")
     info.set_defaults(run=show_proxies, detail=True)
     info.add_argument("name", nargs="?", help="代理名称")
-    add = commands.add_parser("add", help="新增 TCP 代理")
+    add = commands.add_parser("add", help="新增或更新同名 TCP 代理", description="同名时修改已有 TCP 代理的端口")
     add.set_defaults(run=add_proxy)
     remove = commands.add_parser("remove", help="按代理名称删除独立配置文件")
     remove.set_defaults(run=remove_proxy)
@@ -132,7 +173,7 @@ def main():
         command.add_argument("name", help="代理名称（TOML 中的 name）")
         command.add_argument("--apply", action="store_true", help="操作后校验并重建客户端")
     add.add_argument("local", type=port, help="本地端口")
-    add.add_argument("remote", type=port, nargs="?", help="公网端口，默认自动选择")
+    add.add_argument("remote", type=port, nargs="?", help="公网端口，新增时自动选择，修改时保留原值")
     args = parser.parse_args()
     try:
         args.run(args)
